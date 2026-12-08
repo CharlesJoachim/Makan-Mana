@@ -119,7 +119,12 @@ $pageTitle   = $greeting . ', ' . $firstName . '!';
 $eyebrow     = 'Makan Mana?';
 $showHeading = false;                       // we print our own greeting heading below
 $extraCss    = ['assets/css/home.css'];
+// Live banner when someone starts a session (assets/js/live-sessions.js).
+$extraJs = array_merge($extraJs ?? [], ['assets/js/live-sessions.js']);
 require __DIR__ . '/includes/header.php';
+?>
+<div id="live-sessions" data-url="<?= e(url('session/api/live.php')) ?>"></div>
+<?php
 ?>
 
 <!-- 1. Greeting -->
