@@ -82,7 +82,7 @@ require __DIR__ . '/../includes/header.php';
         <p class="swipe-empty__emoji" aria-hidden="true">&#128064;</p>
         <h2>You've swiped every card</h2>
         <p class="muted" id="swipe-waiting">Waiting for the others to finish&hellip;</p>
-        <p class="muted">No match yet. If nobody agrees, let the wheel decide:</p>
+        <p class="muted" id="swipe-nomatch">No match yet. If nobody agrees, let the wheel decide:</p>
         <a class="btn btn--secondary btn--block" href="<?= e(url('wheel/index.php?session_id=' . $sessionId)) ?>">Spin the wheel</a>
     </div>
 

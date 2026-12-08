@@ -43,14 +43,16 @@ function find_member_session(int $sessionId, int $userId): ?array
 /**
  * Dietary needs that only WARN instead of hiding food spots.
  *
- * Strict needs (halal, no pork, vegetarian, vegan) still hide every spot
- * that cannot cater for them. For the needs listed here, few food spots are
- * tagged yet, so hiding untagged spots would leave the whole group with an
- * EMPTY deck. "Not tagged" means "not confirmed", not "unsafe", so these
- * spots stay in the deck with a warning badge such as "Check: Nut allergy".
+ * Strict needs (halal, no pork) still hide every spot that cannot cater
+ * for them: for Muslim users these are rules, not preferences.
+ * For the needs listed here, few food spots are tagged yet and most places
+ * have suitable options (e.g. vegetarian dishes), so hiding untagged spots
+ * would leave the whole group with an EMPTY deck. "Not tagged" means
+ * "not confirmed", not "unsuitable", so these spots stay in the deck with a
+ * warning badge such as "Check: Vegetarian".
  * Any new dietary option added later is strict unless it is added here.
  */
-const SOFT_DIETARY_CODES = ['no_beef', 'nut_allergy', 'seafood_allergy'];
+const SOFT_DIETARY_CODES = ['vegetarian', 'vegan', 'no_beef', 'nut_allergy', 'seafood_allergy'];
 
 /** "'no_beef', 'nut_allergy', ..." for use inside an SQL IN (...) list. */
 function soft_dietary_sql_list(): string
@@ -140,8 +142,8 @@ function deck_spots(array $session, int $userId): array
     // "There is NO participant with a strict need this spot cannot cater for."
     //   Halal need   -> spot must be halal_certified or muslim_friendly
     //   No pork need -> halal / muslim-friendly spots are fine, or a 'no_pork' tag
-    //   Vegetarian / vegan -> the spot must have that tag in food_spot_dietary
-    //   Soft needs (SOFT_DIETARY_CODES) are skipped here: they only add a warning.
+    //   Soft needs (SOFT_DIETARY_CODES: vegetarian, vegan, allergies, no beef)
+    //   are skipped here: they only add a warning badge.
     $sql .= " AND NOT EXISTS (
                 SELECT 1
                 FROM session_participants p
@@ -291,8 +293,26 @@ if (!$cards) {
     mark_done_if_finished($sessionId, current_user_id());
 }
 
+// How many cards I have already swiped: lets the page tell
+// "no spot fits this session" (0) apart from "you swiped every card".
+$countStmt = db()->prepare('SELECT COUNT(*) FROM swipes WHERE session_id = ? AND user_id = ?');
+$countStmt->execute([$sessionId, current_user_id()]);
+$mySwipes = (int) $countStmt->fetchColumn();
+
+// The deck is the same for everyone apart from their own swipes, so if it is
+// empty and NOBODY has swiped yet, no spot fits this session at all. End it
+// now ('no_match'), so the group is not stuck and can start a new session.
+if (!$cards && $mySwipes === 0) {
+    db()->prepare(
+        "UPDATE swipe_sessions SET status = 'no_match'
+         WHERE session_id = ? AND status = 'swiping'
+           AND NOT EXISTS (SELECT 1 FROM swipes WHERE session_id = ?)"
+    )->execute([$sessionId, $sessionId]);
+}
+
 json_response([
-    'ok'     => true,
-    'status' => $session['status'],
-    'cards'  => $cards,
+    'ok'            => true,
+    'status'        => $session['status'],
+    'cards'         => $cards,
+    'swiped_count'  => $mySwipes,
 ]);

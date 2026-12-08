@@ -58,6 +58,7 @@
             .then(function (data) {
                 if (!data.ok) {
                     showMessage(data.error || 'Could not load the cards.');
+                    startPolling();
                     return;
                 }
                 if (data.status !== 'swiping') {
@@ -65,10 +66,19 @@
                     return;
                 }
                 cards = data.cards;
+                if (!cards.length && !data.swiped_count) {
+                    // Empty from the start: the server ends the session ('no_match'),
+                    // so stay on this explanation instead of polling and redirecting.
+                    showNoSpotsFit();
+                    drawDeck();
+                    return;
+                }
                 drawDeck();
+                startPolling();
             })
             .catch(function () {
                 showMessage('Could not load the cards. Check your connection and reload.');
+                startPolling();
             });
     }
 
@@ -163,6 +173,28 @@
             el.textContent = text;
         }
         return el;
+    }
+
+    /**
+     * The deck was empty before this person swiped anything: say why,
+     * instead of "You've swiped every card".
+     */
+    function showNoSpotsFit() {
+        emptyEl.querySelector('h2').textContent = 'No food spots fit this session';
+        waitingEl.hidden = true;
+        var why = document.createElement('p');
+        why.className = 'muted';
+        why.textContent = 'The filters and everyone\u2019s dietary needs leave no spots right now. ' +
+            '\u201cOpen now\u201d also hides places that are closed or have no opening hours. ' +
+            'Start a new session with fewer filters.';
+        emptyEl.insertBefore(why, waitingEl);
+        // Nothing was liked, so there is nothing for the wheel either.
+        document.getElementById('swipe-nomatch').hidden = true;
+        var wheelLink = emptyEl.querySelector('a.btn');
+        if (wheelLink) {
+            wheelLink.textContent = 'Back to sessions';
+            wheelLink.href = wheelLink.href.replace(/wheel\/index\.php\?session_id=\d+$/, 'session/index.php');
+        }
     }
 
     function updateProgress() {
@@ -402,7 +434,13 @@
     fitToScreen();
     window.addEventListener('resize', fitToScreen);
 
+    /* Start the match-engine polling (only once the deck has loaded). */
+    function startPolling() {
+        if (!pollTimer) {
+            checkStatus();
+            pollTimer = setInterval(checkStatus, POLL_EVERY_MS);
+        }
+    }
+
     loadDeck();
-    checkStatus();
-    pollTimer = setInterval(checkStatus, POLL_EVERY_MS);
 })();
