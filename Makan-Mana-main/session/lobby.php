@@ -169,7 +169,7 @@ $pageTitle = $session['group_name'];
 $eyebrow = 'Your group';
 $backUrl = 'session/index.php';
 $extraCss = ['assets/css/session.css'];
-$extraJs = ['assets/js/lobby.js'];
+$extraJs = ['assets/vendor/qrcode-generator/qrcode.js', 'assets/js/qr-invite.js', 'assets/js/lobby.js'];
 require __DIR__ . '/../includes/header.php';
 ?>
 
@@ -199,6 +199,17 @@ require __DIR__ . '/../includes/header.php';
         </svg>
     </button>
 </section>
+
+<?php if ($inLobby): ?>
+    <!-- Scan to join: the QR opens group/join.php, which brings new members
+         straight into this lobby. Drawn by assets/js/qr-invite.js (works offline). -->
+    <details class="card lobby-qr"<?= count($members) < 2 ? " open" : "" ?>>
+        <summary><strong>&#128241; Scan to join this session</strong></summary>
+        <div id="qr-code" class="lobby-qr__code" data-qr-text="<?= e(absolute_url('group/join.php?code=' . rawurlencode($session['invite_code']))) ?>"></div>
+        <p class="muted text-center">Friends scan this, log in or sign up, tap Join, and land right here.</p>
+        <a id="qr-save" href="#" hidden></a>
+    </details>
+<?php endif; ?>
 
 <!-- Members + ready status (lobby.js redraws this list every 2 s) -->
 <div class="section-head">

@@ -7,8 +7,9 @@
  *                        the spot page (Module B) and "Review after eating" (Module C2).
  *                        If not everyone swiped right on it, Spin the Wheel picked it:
  *                        then the page says "The wheel picked" instead of "It's a Match!"
- *   status 'no_match' -> everybody finished the deck without agreeing:
- *                        show the most liked spot + "Spin the wheel" (Module B)
+ *   status 'no_match' -> a tie for the most votes (or no votes at all):
+ *                        "Spin the wheel" between the tied spots (Module B)
+ *   Both show "How you voted": right swipes per spot.
  *   other statuses    -> send the user to the right page (lobby / swipe deck)
  */
 require_once __DIR__ . '/../includes/bootstrap.php';
@@ -104,6 +105,9 @@ if ($session['status'] === 'no_match') {
     $topSpot = $stmt->fetch() ?: null;
 }
 
+// Votes per spot ("Nasi Lemak 3 votes, Pizza 1 ...") for the "How you voted" card.
+$votes = vote_breakdown($sessionId);
+
 // Who took part (names shown under the result).
 $stmt = db()->prepare(
     'SELECT u.full_name, u.avatar_path
@@ -116,7 +120,7 @@ $people = $stmt->fetchAll();
 
 // ---------- 4. Page ----------
 if ($session['status'] !== 'matched') {
-    $pageTitle = 'No match this time';
+    $pageTitle = $topSpot ? 'Tie! Spin the wheel' : 'No votes this time';
 } elseif ($byWheel) {
     $pageTitle = 'The wheel has spoken';
 } elseif ($decidedBy === 'votes') {
@@ -241,13 +245,12 @@ require __DIR__ . '/../includes/header.php';
     <!-- ===== No match: the deck ran out ===== -->
     <section class="card card--peach result-card">
         <p class="swipe-empty__emoji" aria-hidden="true">&#129300;</p>
-        <h2 class="result-card__name">Nobody agreed on one spot</h2>
-        <p class="muted">Everyone finished the deck without a spot that ALL of you liked.</p>
         <?php if ($topSpot): ?>
-            <p>Closest to a match:
-                <a href="<?= e(url('foodspot/view.php?id=' . $topSpot['spot_id'])) ?>"><strong><?= e($topSpot['name']) ?></strong></a>
-                (<?= e($topSpot['likes']) ?> of <?= count($people) ?> liked it)
-            </p>
+            <h2 class="result-card__name">It's a tie!</h2>
+            <p class="muted">More than one spot got the most votes. Let the wheel decide between them.</p>
+        <?php else: ?>
+            <h2 class="result-card__name">Nobody voted yes</h2>
+            <p class="muted">No spot got a single vote. Spin the wheel, or start a new session with other filters.</p>
         <?php endif; ?>
     </section>
 
@@ -255,6 +258,29 @@ require __DIR__ . '/../includes/header.php';
         <a class="btn btn--accent btn--block" href="<?= e(url('wheel/index.php?session_id=' . $sessionId)) ?>">&#127905; Spin the wheel</a>
         <a class="btn btn--secondary btn--block" href="<?= e(url('session/create.php?group_id=' . $session['group_id'])) ?>">Start a new session</a>
     </div>
+<?php endif; ?>
+
+<?php if ($votes): ?>
+    <!-- How everyone voted (right swipes per spot) -->
+    <div class="section-head">
+        <h2>How you voted</h2>
+        <span class="muted"><?= count($people) ?> voters</span>
+    </div>
+    <section class="card">
+        <ul class="vote-list">
+            <?php foreach ($votes as $v): ?>
+                <?php
+                $isWinner = $spot && (int) $v['spot_id'] === (int) $spot['spot_id'];
+                $percent = count($people) > 0 ? round((int) $v['votes'] / count($people) * 100) : 0;
+                ?>
+                <li class="vote-row<?= $isWinner ? ' vote-row--win' : '' ?>">
+                    <span class="vote-row__name"><?= e($v['name']) ?></span>
+                    <strong><?= e($v['votes']) ?> <?= (int) $v['votes'] === 1 ? 'vote' : 'votes' ?></strong>
+                    <span class="vote-row__bar" aria-hidden="true"><span style="width: <?= (int) $percent ?>%"></span></span>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    </section>
 <?php endif; ?>
 
 <!-- Who was in this session -->

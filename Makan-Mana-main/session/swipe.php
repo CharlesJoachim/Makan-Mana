@@ -49,6 +49,9 @@ $stmt = db()->prepare('SELECT COUNT(*) FROM session_participants WHERE session_i
 $stmt->execute([$sessionId]);
 $participantCount = (int) $stmt->fetchColumn();
 
+// The leader may end voting early (session/api/end_voting.php).
+$isLeader = is_session_leader($session, current_user_id());
+
 // ---------- 3. Page ----------
 $pageTitle   = $session['title'];
 $eyebrow     = $session['group_name'];
@@ -95,6 +98,16 @@ require __DIR__ . '/../includes/header.php';
         <button type="button" class="swipe-btn swipe-btn--yes" id="btn-yes" aria-label="Yes, I'd eat here" disabled>&#9829;</button>
     </div>
     <p class="muted text-center swipe__hint">Drag the card, tap the buttons or use the &larr; &rarr; keys.</p>
+
+    <?php if ($isLeader): ?>
+        <!-- Leader only: count the votes now instead of waiting for everyone. -->
+        <form class="swipe-end" method="post" action="<?= e(url('session/api/end_voting.php')) ?>">
+            <?= csrf_field() ?>
+            <input type="hidden" name="id" value="<?= e($sessionId) ?>">
+            <button type="submit" class="link-button">&#9201;&#65039; End voting &amp; count votes now</button>
+            <span class="muted">Leader only. Votes so far are counted; a tie goes to the wheel.</span>
+        </form>
+    <?php endif; ?>
 
     <noscript>
         <p class="flash flash--error">Swiping needs JavaScript. Please turn it on and reload.</p>

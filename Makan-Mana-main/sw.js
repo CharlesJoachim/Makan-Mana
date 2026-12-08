@@ -14,7 +14,7 @@
  *     cached - they hold live, per-user data.
  * Bump CACHE_VERSION when the precache list changes.
  */
-const CACHE_VERSION = 'makanmana-static-v6';
+const CACHE_VERSION = 'makanmana-static-v7';
 const OFFLINE_URL = 'offline.html';
 
 const PRECACHE = [

@@ -90,3 +90,16 @@ Campus reference point: TAR UMT Johor Branch, 2.4631, 102.9006. "km" = straight-
 
 - No OSM food spots with usable names in **Buloh Kasap** or **Jementah**, and none with Western food.
 - Halal status of most independent spots is unknown; a quick check (signboard, JAKIM logo, or asking the owner) would make the Halal filter much more useful.
+
+## Seed 004: mamak spots (added 9 Dec 2026)
+
+These four are **not on OpenStreetMap**, so seed 002 could not find them. Names, streets and food come from public
+listings; the **map pin is the street's OSM position, not the shop door** ("approximate pin"). Halal stored as `unknown`
+(none is on the JAKIM list). Price is an estimate. **VERIFY all four on site and move each pin in Admin > Food spots.**
+
+| Name | Street | Pin (street, OSM via Nominatim) | Hours | Source |
+|---|---|---|---|---|
+| Nasi Kandar Al Firdaus Segamat | 5 & 7 Jalan Kekwa, Kampung Abdullah | 2.50368, 102.82714 (Kampung Abdullah; Jalan Kekwa is not on OSM) | 24 h ("Always open") | [Facebook page](https://www.facebook.com/people/Nasi-Kandar-Al-Firdaus-Segamat/100093505728787/) |
+| Rohaya 24 Jam | Jalan Aji, Kampung Gubah | 2.50115, 102.82958 ([way/613165015](https://www.openstreetmap.org/way/613165015)) | 06:00-23:30 (VERIFY days) | [Burpple](https://www.burpple.com/rohaya-24jam) |
+| Restoran Haliza | Jalan Aji | 2.50115, 102.82958 ([way/613165015](https://www.openstreetmap.org/way/613165015)) | not published | [Wikivoyage: Segamat](https://en.wikivoyage.org/wiki/Segamat) |
+| Malabar Cafe | Jalan Tan Siong Lian, Taman Segar | 2.50506, 102.82560 ([way/346413183](https://www.openstreetmap.org/way/346413183)) | not published | Foursquare "Segamat" list (stewarttan) |

@@ -364,3 +364,15 @@ body.has-overlay { overflow: hidden; }
     .match-confetti, .match-confetti.is-playing { display: none; }
     .match-confetti span { animation: none; }
 }
+
+/* Leader-only "End voting" link under the deck */
+.swipe-end { margin-top: 1rem; text-align: center; display: flex; flex-direction: column; gap: .25rem; align-items: center; }
+.swipe-end .muted { font-size: .8rem; }
+
+/* Vote breakdown on the result page */
+.vote-list { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .5rem; }
+.vote-row { display: grid; grid-template-columns: 1fr auto; gap: .25rem .75rem; align-items: center; }
+.vote-row__name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vote-row__bar { grid-column: 1 / -1; height: 8px; border-radius: 999px; background: rgba(0,0,0,.08); overflow: hidden; }
+.vote-row__bar span { display: block; height: 100%; border-radius: inherit; background: var(--color-orange); }
+.vote-row--win .vote-row__name::after { content: " \1F3C6"; }

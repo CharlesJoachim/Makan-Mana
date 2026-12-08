@@ -54,3 +54,7 @@
 /* Session list (session/index.php). */
 .session-list li + li { border-top: 1px solid var(--color-border); }
 .session-row { padding: var(--space-3) 0; }
+
+/* "Scan to join this session" QR in the lobby */
+.lobby-qr summary { cursor: pointer; }
+.lobby-qr__code { max-width: 220px; margin: 1rem auto .5rem; background: #fff; }
