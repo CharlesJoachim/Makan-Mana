@@ -39,6 +39,22 @@ function find_group_by_code(string $code): ?array
 }
 
 /** True if the user is already in the group. */
+/**
+ * Where to go after joining: straight into the group's session lobby if one
+ * is waiting (e.g. friends scanned the QR in the lobby), else the group page.
+ */
+function after_join_path(int $groupId): string
+{
+    $stmt = db()->prepare(
+        "SELECT session_id FROM swipe_sessions
+         WHERE group_id = ? AND status = 'lobby'
+         ORDER BY session_id DESC LIMIT 1"
+    );
+    $stmt->execute([$groupId]);
+    $sessionId = $stmt->fetchColumn();
+    return $sessionId ? 'session/lobby.php?id=' . (int) $sessionId : 'group/view.php?id=' . $groupId;
+}
+
 function is_group_member(int $groupId, int $userId): bool
 {
     $stmt = db()->prepare('SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?');
@@ -97,7 +113,7 @@ if (is_post()) {
                 $stmt->execute([$groupId, $userId]);
                 flash('success', 'You joined ' . $found['group_name'] . '!');
             }
-            redirect('group/view.php?id=' . $groupId);
+            redirect(after_join_path($groupId));
         }
     }
 }
@@ -114,7 +130,7 @@ if (!is_post() && $code !== '') {
             $errors['code'] = 'No group uses that invite code. Check it and try again.';
         } elseif (is_group_member((int) $group['group_id'], $userId)) {
             flash('info', 'You are already in ' . $group['group_name'] . '.');
-            redirect('group/view.php?id=' . $group['group_id']);
+            redirect(after_join_path((int) $group['group_id']));
         }
     }
 }

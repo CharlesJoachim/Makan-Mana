@@ -64,7 +64,12 @@ $pageTitle = 'Swipe sessions';
 $eyebrow = 'Where shall we eat?';
 $backUrl = 'home.php';
 $extraCss = ['assets/css/session.css'];
+// Live banner when someone starts a session (assets/js/live-sessions.js).
+$extraJs = array_merge($extraJs ?? [], ['assets/js/live-sessions.js']);
 require __DIR__ . '/../includes/header.php';
+?>
+<div id="live-sessions" data-url="<?= e(url('session/api/live.php')) ?>"></div>
+<?php
 ?>
 
 <a class="btn btn--accent btn--block" href="<?= e(url('session/create.php')) ?>">+ Start a new session</a>

@@ -147,3 +147,17 @@
     .mm-spinner, .skeleton { animation-duration: 2.5s; }
     .mm-toast { transition: none; }
 }
+
+/* ---------- Live "session started" banner (live-sessions.js) ---------- */
+.live-banner {
+    display: flex; align-items: center; gap: .6rem;
+    margin: 0 0 1rem; padding: .85rem 1rem;
+    border-radius: 16px; background: var(--color-orange); color: #fff;
+    text-decoration: none; box-shadow: 0 6px 18px rgba(240, 123, 63, .35);
+    animation: live-pop .35s ease-out;
+}
+.live-banner__text { flex: 1; display: flex; flex-direction: column; line-height: 1.25; }
+.live-banner__text span { font-size: .85rem; opacity: .9; }
+.live-banner__go { background: #fff; color: var(--color-orange-dark); font-weight: 700; padding: .4rem .8rem; border-radius: 999px; white-space: nowrap; }
+@keyframes live-pop { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .live-banner { animation: none; } }

@@ -81,7 +81,12 @@ $pageTitle = $group['group_name'];
 $eyebrow = 'Your group';
 $backUrl = 'group/index.php';
 $extraCss = ['assets/css/group.css'];
+// Live banner when someone starts a session (assets/js/live-sessions.js).
+$extraJs = array_merge($extraJs ?? [], ['assets/js/live-sessions.js']);
 require __DIR__ . '/../includes/header.php';
+?>
+<div id="live-sessions" data-url="<?= e(url('session/api/live.php?group_id=' . (int) $groupId . '')) ?>"></div>
+<?php
 ?>
 
 <!-- Invite code card (the copy button is handled by assets/js/app.js via data-copy) -->

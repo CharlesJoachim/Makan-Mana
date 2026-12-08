@@ -247,7 +247,19 @@ function mark_done_if_finished(int $sessionId, int $userId): void
         return;
     }
 
-    // Everyone is done: the two spots with the most votes tell us if there is a winner.
+    count_votes_and_finish($sessionId);
+}
+
+/**
+ * Count the votes and close the session (status 'swiping' only).
+ * Used when everyone has finished, and by session/api/end_voting.php when the
+ * leader ends voting early.
+ *   one spot has the most votes -> 'matched' with that spot ("Most votes wins!")
+ *   a tie, or no votes at all   -> 'no_match' (the wheel spins between the tied spots)
+ */
+function count_votes_and_finish(int $sessionId): void
+{
+    // The two spots with the most votes tell us if there is a winner.
     $stmt = db()->prepare(
         "SELECT spot_id, COUNT(*) AS votes FROM swipes
          WHERE session_id = ? AND direction = 'right'
@@ -290,6 +302,35 @@ function decided_by(int $sessionId, int $spotId): string
     $uniqueTop = $top && (int) $top[0]['spot_id'] === $spotId
         && (count($top) === 1 || (int) $top[0]['votes'] > (int) $top[1]['votes']);
     return $uniqueTop ? 'votes' : 'wheel';
+}
+
+/**
+ * Votes per spot for the result page, most votes first:
+ *   [['spot_id' => 4, 'name' => 'Restoran ...', 'votes' => 3], ...]
+ * Spots nobody voted for are left out.
+ */
+function vote_breakdown(int $sessionId): array
+{
+    $stmt = db()->prepare(
+        "SELECT f.spot_id, f.name, COUNT(*) AS votes
+         FROM swipes w JOIN food_spots f ON f.spot_id = w.spot_id
+         WHERE w.session_id = ? AND w.direction = 'right'
+         GROUP BY f.spot_id, f.name
+         ORDER BY votes DESC, f.name"
+    );
+    $stmt->execute([$sessionId]);
+    return $stmt->fetchAll();
+}
+
+/** The session leader = whoever created the session, or the group owner. */
+function is_session_leader(array $session, int $userId): bool
+{
+    if ((int) $session['created_by'] === $userId) {
+        return true;
+    }
+    $stmt = db()->prepare('SELECT owner_id FROM friend_groups WHERE group_id = ?');
+    $stmt->execute([$session['group_id']]);
+    return (int) $stmt->fetchColumn() === $userId;
 }
 
 /**

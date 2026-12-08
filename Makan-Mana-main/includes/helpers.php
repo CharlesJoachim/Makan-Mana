@@ -19,6 +19,7 @@ function e($value): string
 function spot_emoji(string $name, string $cuisine = ''): string
 {
     $byName = [
+        '/roti|mamak|kandar|malabar/i'       => "\u{1FAD3}", // flatbread (roti canai)
         '/pizza|domino/i'                    => "\u{1F355}", // pizza
         '/kfc|chicken|marrybrown|texas/i'    => "\u{1F357}", // chicken leg
         '/mcdonald|burger/i'                 => "\u{1F354}", // burger

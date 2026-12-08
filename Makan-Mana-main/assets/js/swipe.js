@@ -412,6 +412,7 @@
      */
     function spotEmoji(name, cuisine) {
         var byName = [
+            [/roti|mamak|kandar|malabar/i, '\ud83e\uded3'],
             [/pizza|domino/i, '\ud83c\udf55'], [/kfc|chicken|marrybrown|texas/i, '\ud83c\udf57'],
             [/mcdonald|burger/i, '\ud83c\udf54'], [/sushi|japan/i, '\ud83c\udf63'],
             [/tealive|mixue|boba|bubble|tea\b/i, '\ud83e\uddcb'], [/steamboat|hotpot/i, '\ud83c\udf72'],
