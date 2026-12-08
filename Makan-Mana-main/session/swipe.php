@@ -85,8 +85,12 @@ require __DIR__ . '/../includes/header.php';
         <p class="swipe-empty__emoji" aria-hidden="true">&#128064;</p>
         <h2>You've swiped every card</h2>
         <p class="muted" id="swipe-waiting">Waiting for the others to finish&hellip;</p>
-        <p class="muted" id="swipe-nomatch">When everyone has finished, the spot with the most votes wins. A tie goes to the wheel, or spin it now:</p>
-        <a class="btn btn--secondary btn--block" href="<?= e(url('wheel/index.php?session_id=' . $sessionId)) ?>">Spin the wheel</a>
+        <?php if ($isLeader): ?>
+            <p class="muted" id="swipe-nomatch">When everyone has finished, the spot with the most votes wins. A tie goes to the wheel, or spin it now:</p>
+            <a class="btn btn--secondary btn--block" href="<?= e(url('wheel/index.php?session_id=' . $sessionId)) ?>">Spin the wheel</a>
+        <?php else: ?>
+            <p class="muted" id="swipe-nomatch">When everyone has finished, the spot with the most votes wins. On a tie, the leader spins the wheel.</p>
+        <?php endif; ?>
     </div>
 
     <!-- Message line for errors (e.g. "Could not save, try again"). -->

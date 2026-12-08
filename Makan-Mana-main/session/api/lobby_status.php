@@ -29,7 +29,7 @@ if ($id === false) {
 
 // Session status + may I see it?
 $stmt = db()->prepare(
-    'SELECT s.status,
+    'SELECT s.status, s.group_id,
             EXISTS (SELECT 1 FROM group_members gm WHERE gm.group_id = s.group_id AND gm.user_id = ?) AS is_member,
             EXISTS (SELECT 1 FROM session_participants p WHERE p.session_id = s.session_id AND p.user_id = ?) AS is_participant
      FROM swipe_sessions s
@@ -39,6 +39,18 @@ $stmt->execute([$me, $me, $id]);
 $session = $stmt->fetch();
 if (!$session || (!$session['is_member'] && !$session['is_participant'])) {
     json_response(['ok' => false, 'message' => 'You are not in this group.'], 403);
+}
+
+// Friends who joined the GROUP after the session was created (e.g. by scanning
+// the QR) join the session now, so everyone sees them at once without
+// waiting for them to open the lobby. Only while still in the lobby.
+if ($session['status'] === 'lobby') {
+    $stmt = db()->prepare(
+        'INSERT INTO session_participants (session_id, user_id)
+         SELECT ?, gm.user_id FROM group_members gm WHERE gm.group_id = ?
+         ON CONFLICT DO NOTHING'
+    );
+    $stmt->execute([$id, $session['group_id']]);
 }
 
 // Same member query as lobby.php (me first, then by join time).

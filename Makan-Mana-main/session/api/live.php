@@ -7,7 +7,8 @@
  * assets/js/live-sessions.js calls this every 3 seconds on Home, the
  * Sessions list and the group page, so members see a new session without
  * refreshing. Reply (JSON):
- *   { ok, sessions: [ { session_id, status, title, group_name, started_by, url } ] }
+ *   { ok, sessions: [ { session_id, status, title, group_name, started_by, url } ],
+ *     member_count }   (member_count only with ?group_id=, else null)
  * = the waiting / swiping sessions of every group I am in.
  */
 require_once __DIR__ . '/../../includes/bootstrap.php';
@@ -45,4 +46,15 @@ foreach ($stmt->fetchAll() as $s) {
     ];
 }
 
-json_response(['ok' => true, 'me' => $me, 'sessions' => $sessions]);
+// On the group page also send the member count, so a new member shows up live.
+$memberCount = null;
+if ($groupId !== false) {
+    $stmt = db()->prepare(
+        'SELECT COUNT(*) FROM group_members WHERE group_id = ?
+         AND EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?)'
+    );
+    $stmt->execute([$groupId, $groupId, $me]);
+    $memberCount = (int) $stmt->fetchColumn();
+}
+
+json_response(['ok' => true, 'sessions' => $sessions, 'member_count' => $memberCount]);

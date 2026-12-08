@@ -191,10 +191,13 @@
         // Nothing was liked, so there is nothing for the wheel either.
         document.getElementById('swipe-nomatch').hidden = true;
         var wheelLink = emptyEl.querySelector('a.btn');
-        if (wheelLink) {
-            wheelLink.textContent = 'Back to sessions';
-            wheelLink.href = wheelLink.href.replace(/wheel\/index\.php\?session_id=\d+$/, 'session/index.php');
+        if (!wheelLink) {               // non-leaders have no wheel button: add one
+            wheelLink = document.createElement('a');
+            wheelLink.className = 'btn btn--secondary btn--block';
+            emptyEl.appendChild(wheelLink);
         }
+        wheelLink.textContent = 'Back to sessions';
+        wheelLink.href = resultUrl.replace(/session\/match\.php\?id=\d+$/, 'session/index.php');
     }
 
     function updateProgress() {
