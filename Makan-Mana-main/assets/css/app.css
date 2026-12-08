@@ -322,6 +322,28 @@ textarea.input { min-height: 110px; resize: vertical; }
 .input:focus { outline: none; border-color: var(--color-orange); }
 .field-error { color: var(--color-red); font-size: 0.9rem; margin: var(--space-1) 0 0; }
 
+/* Show / hide password eye button (added by assets/js/app.js) */
+.password-wrap { position: relative; }
+.password-wrap .input { padding-right: 56px; }
+.password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    transform: translateY(-50%);
+    width: 44px;
+    height: 44px;                 /* big enough to tap on a phone */
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-muted);
+    cursor: pointer;
+}
+.password-toggle:hover,
+.password-toggle[aria-pressed="true"] { color: var(--color-orange-dark); }
+.password-toggle:focus-visible { outline: 2px solid var(--color-orange); outline-offset: 2px; }
+
 /* ---------- 10. Flash messages ---------- */
 .flash {
     padding: var(--space-3) var(--space-4);
