@@ -111,6 +111,12 @@ $stmt = db()->prepare('SELECT full_name FROM users WHERE user_id = ?');
 $stmt->execute([$session['created_by']]);
 $leaderName = (string) $stmt->fetchColumn();
 
+// Tie (spots got votes): non-leaders go straight to the wheel page to WATCH
+// the leader's spin live; they see the vote breakdown on the result page after.
+if ($session['status'] === 'no_match' && $topSpot && !$isLeader) {
+    redirect('wheel/index.php?session_id=' . $sessionId);
+}
+
 // Votes per spot ("Nasi Lemak 3 votes, Pizza 1 ...") for the "How you voted" card.
 $votes = vote_breakdown($sessionId);
 
@@ -270,6 +276,13 @@ require __DIR__ . '/../includes/header.php';
             <p><strong>Waiting for <?= e($leaderName) ?> to spin the wheel&hellip;</strong></p>
             <p class="muted">The result will open here automatically.</p>
         </section>
+    <?php endif; ?>
+    <?php if ($isLeader): ?>
+        <!-- The group owner and the session creator are both leaders: if the
+             other one spins, follow them to the result (wheel-wait.js). -->
+        <div id="wait-for-leader" hidden
+             data-status-url="<?= e(url('session/api/match_status.php?id=' . $sessionId)) ?>"
+             data-result-url="<?= e(url('session/match.php?id=' . $sessionId)) ?>"></div>
     <?php endif; ?>
     <div class="stack">
         <?php if ($isLeader): ?>
