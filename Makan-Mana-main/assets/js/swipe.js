@@ -111,7 +111,7 @@
             photo.style.backgroundImage = 'url("' + card.photo_url.replace(/"/g, '%22') + '")';
         } else {
             photo.classList.add('spot-card__photo--empty');
-            photo.appendChild(make('span', 'spot-card__initial', card.name.charAt(0)));
+            photo.appendChild(make('span', 'spot-card__initial spot-card__initial--emoji', spotEmoji(card.name, card.cuisine)));
         }
         // "YUM" / "NOPE" stamps that fade in while dragging.
         photo.appendChild(make('span', 'stamp stamp--yes', 'YUM'));
@@ -372,12 +372,15 @@
             if (spot.decided_by === 'wheel') {
                 document.getElementById('match-title').textContent = 'The wheel picked! 🎡';
                 document.getElementById('match-lead').textContent = 'Your group is eating at';
+            } else if (spot.decided_by === 'votes') {
+                document.getElementById('match-title').textContent = 'Most votes wins! 🗳️';
+                document.getElementById('match-lead').textContent = 'Your group\u2019s top pick is';
             }
             var photo = document.getElementById('match-photo');
             if (spot.photo_url) {
                 photo.style.backgroundImage = 'url("' + spot.photo_url.replace(/"/g, '%22') + '")';
             } else {
-                photo.textContent = spot.name.charAt(0);
+                photo.textContent = spotEmoji(spot.name, spot.cuisine);
                 photo.classList.add('match-overlay__photo--empty');
             }
         }
@@ -402,6 +405,30 @@
     /* =================================================================
      * Helpers + start
      * ================================================================= */
+
+    /**
+     * A food emoji for a spot without a photo, from its name and cuisine.
+     * Keep in step with spot_emoji() in includes/helpers.php.
+     */
+    function spotEmoji(name, cuisine) {
+        var byName = [
+            [/pizza|domino/i, '\ud83c\udf55'], [/kfc|chicken|marrybrown|texas/i, '\ud83c\udf57'],
+            [/mcdonald|burger/i, '\ud83c\udf54'], [/sushi|japan/i, '\ud83c\udf63'],
+            [/tealive|mixue|boba|bubble|tea\b/i, '\ud83e\uddcb'], [/steamboat|hotpot/i, '\ud83c\udf72'],
+            [/coffee|kopi|cafe/i, '\u2615'], [/cake|recipe/i, '\ud83c\udf70']
+        ];
+        for (var i = 0; i < byName.length; i++) {
+            if (byName[i][0].test(name || '')) {
+                return byName[i][1];
+            }
+        }
+        var byCuisine = {
+            'Malay': '\ud83c\udf5b', 'Chinese': '\ud83c\udf5c', 'Indian / Mamak': '\ud83c\udf5b',
+            'Fast Food': '\ud83c\udf54', 'Japanese': '\ud83c\udf63', 'Thai': '\ud83c\udf5c',
+            'Cafe': '\u2615', 'Dessert & Drinks': '\ud83c\udf67'
+        };
+        return byCuisine[cuisine] || '\ud83c\udf5c';
+    }
 
     /** Turn a fetch() response into JSON (and fail on non-JSON replies). */
     function readJson(response) {

@@ -25,3 +25,5 @@ Images under CC BY-SA stay under the same licence. Google Maps photos are **not*
 | `uploads/seed/wantan-mee.jpg` | generic dish photo | 2 spot(s) | CherylGarnet | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Mee Wantan Merah.jpg](https://commons.wikimedia.org/wiki/File:Mee_Wantan_Merah.jpg) |
 
 Spots without a photo (no suitable openly licensed image): Bonda Seafood & Steamboat, KFC Labis.
+
+**Seed 003** (`database/seeds/003_more_spot_photos.sql`) re-uses three of these generic photos for spots that had none: `kaya-toast.jpg` (OLDTOWN White Coffee), `iced-latte.jpg` (ZUS Coffee) and `chocolate-cake.jpg` (Secret Recipe). Spots still without a photo show a food emoji instead.

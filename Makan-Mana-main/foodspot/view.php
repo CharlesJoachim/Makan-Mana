@@ -85,7 +85,7 @@ require __DIR__ . '/../includes/header.php';
 <?php if ($spot['photo_path']): ?>
     <img class="fs-hero" src="<?= e(url($spot['photo_path'])) ?>" alt="Photo of <?= e($spot['name']) ?>">
 <?php else: ?>
-    <div class="fs-hero fs-hero--empty" aria-hidden="true">&#127836;</div>
+    <div class="fs-hero fs-hero--empty" aria-hidden="true"><?= spot_emoji($spot['name'], $spot['cuisine'] ?? '') ?></div>
 <?php endif; ?>
 
 <h1 class="page-title fs-title"><?= e($spot['name']) ?></h1>

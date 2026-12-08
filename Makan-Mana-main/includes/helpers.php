@@ -11,6 +11,36 @@ function e($value): string
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
+/**
+ * A food emoji for a spot that has no photo, picked from its name and cuisine
+ * (e.g. "Pizza Hut" -> pizza, "KFC" -> chicken). Keep in step with
+ * spotEmoji() in assets/js/swipe.js.
+ */
+function spot_emoji(string $name, string $cuisine = ''): string
+{
+    $byName = [
+        '/pizza|domino/i'                    => "\u{1F355}", // pizza
+        '/kfc|chicken|marrybrown|texas/i'    => "\u{1F357}", // chicken leg
+        '/mcdonald|burger/i'                 => "\u{1F354}", // burger
+        '/sushi|japan/i'                     => "\u{1F363}", // sushi
+        '/tealive|mixue|boba|bubble|tea\b/i' => "\u{1F9CB}", // bubble tea
+        '/steamboat|hotpot/i'                => "\u{1F372}", // hot pot
+        '/coffee|kopi|cafe/i'                => "\u{2615}",  // coffee
+        '/cake|recipe/i'                     => "\u{1F370}", // cake
+    ];
+    foreach ($byName as $pattern => $emoji) {
+        if (preg_match($pattern, $name)) {
+            return $emoji;
+        }
+    }
+    $byCuisine = [
+        'Malay' => "\u{1F35B}", 'Chinese' => "\u{1F35C}", 'Indian / Mamak' => "\u{1F35B}",
+        'Fast Food' => "\u{1F354}", 'Japanese' => "\u{1F363}", 'Thai' => "\u{1F35C}",
+        'Cafe' => "\u{2615}", 'Dessert & Drinks' => "\u{1F367}",
+    ];
+    return $byCuisine[$cuisine] ?? "\u{1F35C}"; // default: noodle bowl
+}
+
 /** Build a link inside the app. url('group/view.php?id=3') -> /makan-mana/group/view.php?id=3 */
 function url(string $path = ''): string
 {

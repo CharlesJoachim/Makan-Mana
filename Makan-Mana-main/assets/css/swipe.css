@@ -89,6 +89,7 @@
     place-items: center;
     background: linear-gradient(135deg, var(--color-peach), var(--color-peach-strong));
 }
+.spot-card__initial.spot-card__initial--emoji { font-size: 6rem; line-height: 1; }
 .spot-card__initial {
     font-size: 5rem;
     font-weight: 800;

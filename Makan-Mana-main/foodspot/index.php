@@ -195,7 +195,7 @@ require __DIR__ . '/../includes/header.php';
                 <?php if ($spot['photo_path']): ?>
                     <img class="fs-card__photo" src="<?= e(url($spot['photo_path'])) ?>" alt="" loading="lazy">
                 <?php else: ?>
-                    <span class="fs-card__photo fs-card__photo--empty" aria-hidden="true">&#127836;</span>
+                    <span class="fs-card__photo fs-card__photo--empty" aria-hidden="true"><?= spot_emoji($spot['name'], $spot['cuisine'] ?? '') ?></span>
                 <?php endif; ?>
 
                 <span class="fs-card__body">
