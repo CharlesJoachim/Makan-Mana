@@ -1,0 +1,260 @@
+<?php
+/*
+ * session/api/deck.php  (Module C - Siaw)
+ * ---------------------------------------
+ * GET session/api/deck.php?id=SESSION_ID
+ * Returns (JSON) the food spot cards the logged-in user still has to swipe.
+ *
+ * This file has TWO jobs:
+ *   1. It holds the shared functions of the swipe/match engine
+ *      (find_member_session, deck_spots, mark_done_if_finished ...).
+ *      session/swipe.php, session/match.php, api/swipe.php and
+ *      api/match_status.php load them with:
+ *          define('DECK_LIBRARY_ONLY', true);
+ *          require __DIR__ . '/api/deck.php';
+ *   2. When the browser opens it directly, it answers the AJAX request
+ *      (the code at the bottom, after the "return").
+ */
+require_once __DIR__ . '/../../includes/bootstrap.php';
+
+
+/* =====================================================================
+ * Shared functions
+ * ===================================================================== */
+
+/**
+ * Load a session, but ONLY if $userId is a participant of it.
+ * Returns the session row (+ the group name and my participant status)
+ * or null when the session does not exist / I am not in it.
+ */
+function find_member_session(int $sessionId, int $userId): ?array
+{
+    $stmt = db()->prepare(
+        'SELECT s.*, g.group_name, p.status AS my_status
+         FROM swipe_sessions s
+         JOIN friend_groups g ON g.group_id = s.group_id
+         JOIN session_participants p ON p.session_id = s.session_id AND p.user_id = ?
+         WHERE s.session_id = ?'
+    );
+    $stmt->execute([$userId, $sessionId]);
+    return $stmt->fetch() ?: null;
+}
+
+/**
+ * The swipe deck: every active food spot that
+ *   a) passes the session filters (max price, cuisine, halal only, open now),
+ *   b) suits the dietary needs of EVERY participant (user_dietary), and
+ *   c) $userId has not swiped yet in this session.
+ *
+ * Order: best rated first, then most reviewed, then by name. Every member
+ * gets the SAME order, so the group reaches a match faster.
+ *
+ * $session must be a row from find_member_session().
+ */
+function deck_spots(array $session, int $userId): array
+{
+    $params = [];
+
+    // f = food spot, c = its cuisine, r = average rating (view), dish = one signature dish.
+    // LEFT JOIN LATERAL = "for each spot, pick its first signature dish (if any)".
+    $sql = 'SELECT f.spot_id, f.name, f.price_range, f.halal_status, f.photo_path, f.description,
+                   c.name AS cuisine,
+                   r.avg_rating, COALESCE(r.review_count, 0) AS review_count,
+                   dish.dish_name, dish.price AS dish_price, dish.photo_path AS dish_photo
+            FROM food_spots f
+            JOIN cuisines c ON c.cuisine_id = f.cuisine_id
+            LEFT JOIN food_spot_ratings r ON r.spot_id = f.spot_id
+            LEFT JOIN LATERAL (
+                SELECT d.dish_name, d.price, d.photo_path
+                FROM signature_dishes d
+                WHERE d.spot_id = f.spot_id
+                ORDER BY d.dish_id
+                LIMIT 1
+            ) dish ON TRUE
+            WHERE f.is_active = TRUE';
+
+    // ---- a) Session filters (NULL / FALSE = no filter) ----
+    if ($session['filter_max_price'] !== null) {
+        $sql .= ' AND f.price_range <= ?';
+        $params[] = (int) $session['filter_max_price'];
+    }
+    if ($session['filter_cuisine_id'] !== null) {
+        $sql .= ' AND f.cuisine_id = ?';
+        $params[] = (int) $session['filter_cuisine_id'];
+    }
+    if ($session['filter_halal_only']) {
+        $sql .= " AND f.halal_status IN ('halal_certified', 'muslim_friendly')";
+    }
+    if ($session['filter_open_now']) {
+        // Open now = today's opening hours contain the current time.
+        // If close_time < open_time the spot closes after midnight, so it is
+        // also open early in the morning on yesterday's hours.
+        $sql .= " AND EXISTS (
+                    SELECT 1 FROM opening_hours h
+                    WHERE h.spot_id = f.spot_id
+                      AND (
+                            (h.day_of_week = EXTRACT(DOW FROM now())
+                             AND (   (h.open_time <= h.close_time AND LOCALTIME BETWEEN h.open_time AND h.close_time)
+                                  OR (h.open_time >  h.close_time AND LOCALTIME >= h.open_time)))
+                         OR (h.day_of_week = EXTRACT(DOW FROM now() - INTERVAL '1 day')
+                             AND h.open_time > h.close_time AND LOCALTIME < h.close_time)
+                      )
+                  )";
+    }
+
+    // ---- b) Dietary needs of every participant ----
+    // "There is NO participant with a need this spot cannot cater for."
+    //   Halal need   -> spot must be halal_certified or muslim_friendly
+    //   No pork need -> halal / muslim-friendly spots are fine, or a 'no_pork' tag
+    //   Other needs  -> the spot must have that tag in food_spot_dietary
+    $sql .= " AND NOT EXISTS (
+                SELECT 1
+                FROM session_participants p
+                JOIN user_dietary ud    ON ud.user_id = p.user_id
+                JOIN dietary_options o  ON o.dietary_id = ud.dietary_id
+                WHERE p.session_id = ?
+                  AND NOT (
+                        (o.code IN ('halal', 'no_pork') AND f.halal_status IN ('halal_certified', 'muslim_friendly'))
+                     OR EXISTS (SELECT 1 FROM food_spot_dietary fd
+                                WHERE fd.spot_id = f.spot_id AND fd.dietary_id = ud.dietary_id)
+                  )
+              )";
+    $params[] = (int) $session['session_id'];
+
+    // ---- c) Not swiped by me yet ----
+    $sql .= ' AND NOT EXISTS (
+                SELECT 1 FROM swipes w
+                WHERE w.session_id = ? AND w.user_id = ? AND w.spot_id = f.spot_id
+              )';
+    $params[] = (int) $session['session_id'];
+    $params[] = $userId;
+
+    $sql .= ' ORDER BY r.avg_rating DESC NULLS LAST, review_count DESC, f.name, f.spot_id';
+
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchAll();
+}
+
+/** Text for the halal badge on a card. */
+function halal_label(string $status): string
+{
+    $labels = [
+        'halal_certified' => 'Halal',
+        'muslim_friendly' => 'Muslim-friendly',
+        'non_halal'       => 'Non-halal',
+        'unknown'         => 'Halal: unverified',
+    ];
+    return $labels[$status] ?? $status;
+}
+
+/** Turn one deck row into the small array the JavaScript card needs. */
+function card_json(array $spot): array
+{
+    return [
+        'spot_id'      => (int) $spot['spot_id'],
+        'name'         => $spot['name'],
+        'cuisine'      => $spot['cuisine'],
+        'price'        => price_label((int) $spot['price_range']),
+        'halal_status' => $spot['halal_status'],
+        'halal_label'  => halal_label($spot['halal_status']),
+        'description'  => $spot['description'],
+        'photo_url'    => $spot['photo_path'] ? url($spot['photo_path']) : null,
+        'avg_rating'   => $spot['avg_rating'] !== null ? (float) $spot['avg_rating'] : null,
+        'review_count' => (int) $spot['review_count'],
+        'dish'         => $spot['dish_name'] === null ? null : [
+            'name'      => $spot['dish_name'],
+            'price'     => 'RM' . number_format((float) $spot['dish_price'], 2),
+            'photo_url' => $spot['dish_photo'] ? url($spot['dish_photo']) : null,
+        ],
+    ];
+}
+
+/**
+ * Called when a user has no cards left:
+ *   1. mark them 'done' in session_participants,
+ *   2. if EVERY participant is done and nobody matched -> session = 'no_match'.
+ * Both UPDATEs have WHERE conditions so running them twice changes nothing.
+ */
+function mark_done_if_finished(int $sessionId, int $userId): void
+{
+    $stmt = db()->prepare(
+        "UPDATE session_participants SET status = 'done'
+         WHERE session_id = ? AND user_id = ? AND status <> 'done'"
+    );
+    $stmt->execute([$sessionId, $userId]);
+
+    $stmt = db()->prepare(
+        "UPDATE swipe_sessions SET status = 'no_match'
+         WHERE session_id = ? AND status = 'swiping'
+           AND NOT EXISTS (SELECT 1 FROM session_participants
+                           WHERE session_id = ? AND status <> 'done')"
+    );
+    $stmt->execute([$sessionId, $sessionId]);
+}
+
+/**
+ * Did EVERY participant swipe right on this spot?
+ *   true  -> a real swipe match ("It's a Match!")
+ *   false -> the spot was chosen another way: Spin the Wheel (wheel/index.php)
+ *            also sets status = 'matched' + matched_spot_id, but not everyone
+ *            swiped right on it. We work this out from the swipes, so no
+ *            extra column is needed.
+ */
+function everyone_swiped_right(int $sessionId, int $spotId): bool
+{
+    $stmt = db()->prepare(
+        "SELECT (SELECT COUNT(*) FROM swipes
+                 WHERE session_id = ? AND spot_id = ? AND direction = 'right')
+              = (SELECT COUNT(*) FROM session_participants WHERE session_id = ?)"
+    );
+    $stmt->execute([$sessionId, $spotId, $sessionId]);
+    return (bool) $stmt->fetchColumn();
+}
+
+/** Read and check the ?id= (or POST session_id) value. Returns 0 if invalid. */
+function session_id_from(string $value): int
+{
+    $id = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    return $id === false ? 0 : $id;
+}
+
+
+// Other files only wanted the functions above - stop here for them.
+if (defined('DECK_LIBRARY_ONLY')) {
+    return;
+}
+
+
+/* =====================================================================
+ * AJAX endpoint: GET session/api/deck.php?id=SESSION_ID
+ * ===================================================================== */
+
+// AJAX gets a JSON error instead of being redirected to the login page.
+if (!is_logged_in()) {
+    json_response(['ok' => false, 'error' => 'Please log in again.'], 401);
+}
+
+$sessionId = session_id_from(get('id'));
+$session = $sessionId ? find_member_session($sessionId, current_user_id()) : null;
+if ($session === null) {
+    json_response(['ok' => false, 'error' => 'Session not found or you are not in it.'], 404);
+}
+
+// Only build a deck while the group is swiping.
+if ($session['status'] !== 'swiping') {
+    json_response(['ok' => true, 'status' => $session['status'], 'cards' => []]);
+}
+
+$cards = array_map('card_json', deck_spots($session, current_user_id()));
+
+// Nothing left for me (e.g. the filters are very strict): I am done.
+if (!$cards) {
+    mark_done_if_finished($sessionId, current_user_id());
+}
+
+json_response([
+    'ok'     => true,
+    'status' => $session['status'],
+    'cards'  => $cards,
+]);

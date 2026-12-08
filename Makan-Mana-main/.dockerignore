@@ -1,0 +1,21 @@
+# Keep secrets, tooling and docs out of the container image.
+.git
+.github
+.claude
+.vscode
+.idea
+.env
+.env.*
+config/config.local.php
+installer
+docs
+database
+uploads/*
+!uploads/.gitkeep
+# Seed photos used by database/seeds/002_segamat_spots.sql must ship in the image.
+!uploads/seed/
+*.md
+*.log
+Dockerfile
+render.yaml
+.dockerignore

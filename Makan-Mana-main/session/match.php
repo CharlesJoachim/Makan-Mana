@@ -1,0 +1,278 @@
+<?php
+/*
+ * session/match.php?id=SESSION_ID  (Module C - Siaw)
+ * --------------------------------------------------
+ * The result of a swipe session.
+ *   status 'matched'  -> the food spot everyone swiped right on, with links to
+ *                        the spot page (Module B) and "Review after eating" (Module C2).
+ *                        If not everyone swiped right on it, Spin the Wheel picked it:
+ *                        then the page says "The wheel picked" instead of "It's a Match!"
+ *   status 'no_match' -> everybody finished the deck without agreeing:
+ *                        show the most liked spot + "Spin the wheel" (Module B)
+ *   other statuses    -> send the user to the right page (lobby / swipe deck)
+ */
+require_once __DIR__ . '/../includes/bootstrap.php';
+require_login();
+
+define('DECK_LIBRARY_ONLY', true);
+require __DIR__ . '/api/deck.php';   // find_member_session(), halal_label(), session_id_from()
+
+$userId = current_user_id();
+
+// ---------- 1. Which session? Am I in it? ----------
+$sessionId = session_id_from(get('id'));
+$session = $sessionId ? find_member_session($sessionId, $userId) : null;
+if ($session === null) {
+    flash('error', 'That swipe session was not found, or you are not part of it.');
+    redirect('session/index.php');
+}
+
+// ---------- 2. Not finished yet? Go to the right page ----------
+if ($session['status'] === 'lobby') {
+    redirect('session/lobby.php?id=' . $sessionId);
+}
+if ($session['status'] === 'swiping') {
+    redirect('session/swipe.php?id=' . $sessionId);
+}
+if ($session['status'] === 'cancelled') {
+    flash('info', 'This session was cancelled.');
+    redirect('session/index.php');
+}
+
+// ---------- 3. Load the result ----------
+$spot = null;       // the matched spot (status matched)
+$dishes = [];       // its signature dishes
+$myReviewId = null; // my review of this session, if I already wrote one
+$byWheel = false;   // true = the spot was chosen by Spin the Wheel, not by swipes
+$topSpot = null;    // most liked spot (status no_match)
+
+if ($session['status'] === 'matched' && $session['matched_spot_id'] !== null) {
+    $stmt = db()->prepare(
+        'SELECT f.*, c.name AS cuisine, r.avg_rating, COALESCE(r.review_count, 0) AS review_count
+         FROM food_spots f
+         JOIN cuisines c ON c.cuisine_id = f.cuisine_id
+         LEFT JOIN food_spot_ratings r ON r.spot_id = f.spot_id
+         WHERE f.spot_id = ?'
+    );
+    $stmt->execute([$session['matched_spot_id']]);
+    $spot = $stmt->fetch() ?: null;
+
+    // A real match needs EVERY participant's right swipe. If not, the spot
+    // was picked by Spin the Wheel (which also sets status 'matched').
+    $byWheel = !everyone_swiped_right($sessionId, (int) $session['matched_spot_id']);
+
+    $stmt = db()->prepare(
+        'SELECT dish_name, price FROM signature_dishes WHERE spot_id = ? ORDER BY dish_id LIMIT 3'
+    );
+    $stmt->execute([$session['matched_spot_id']]);
+    $dishes = $stmt->fetchAll();
+
+    // One review per person per session (UNIQUE user_id, session_id).
+    $stmt = db()->prepare('SELECT review_id FROM visit_reviews WHERE user_id = ? AND session_id = ?');
+    $stmt->execute([$userId, $sessionId]);
+    $myReviewId = $stmt->fetchColumn() ?: null;
+}
+
+// ---------- Share / directions / calendar (only for a matched spot) ----------
+$shareText = '';
+$mapsUrl   = '';
+$waUrl     = '';
+if ($spot) {
+    // Area = the town part of the address: "Jalan Genuang, 85000 Segamat, Johor" -> "Segamat".
+    $parts = array_values(array_filter(array_map('trim', explode(',', $spot['address']))));
+    $area  = count($parts) >= 2 ? $parts[count($parts) - 2] : ($parts[0] ?? '');
+    $area  = trim(preg_replace('/^\d{5}\s*/', '', $area)) ?: $spot['address'];
+
+    $mapsUrl   = 'https://www.google.com/maps/dir/?api=1&destination='
+        . rawurlencode($spot['latitude'] . ',' . $spot['longitude']);
+    $shareText = 'We are eating at ' . $spot['name'] . ' (' . $area . ')! Google Maps: ' . $mapsUrl;
+    $waUrl     = 'https://wa.me/?text=' . rawurlencode($shareText);
+}
+
+if ($session['status'] === 'no_match') {
+    // The spot with the most right swipes (shown as "closest to a match").
+    $stmt = db()->prepare(
+        "SELECT f.spot_id, f.name, COUNT(*) AS likes
+         FROM swipes w JOIN food_spots f ON f.spot_id = w.spot_id
+         WHERE w.session_id = ? AND w.direction = 'right'
+         GROUP BY f.spot_id, f.name
+         ORDER BY likes DESC, f.name
+         LIMIT 1"
+    );
+    $stmt->execute([$sessionId]);
+    $topSpot = $stmt->fetch() ?: null;
+}
+
+// Who took part (names shown under the result).
+$stmt = db()->prepare(
+    'SELECT u.full_name, u.avatar_path
+     FROM session_participants p JOIN users u ON u.user_id = p.user_id
+     WHERE p.session_id = ?
+     ORDER BY u.full_name'
+);
+$stmt->execute([$sessionId]);
+$people = $stmt->fetchAll();
+
+// ---------- 4. Page ----------
+if ($session['status'] !== 'matched') {
+    $pageTitle = 'No match this time';
+} elseif ($byWheel) {
+    $pageTitle = 'The wheel has spoken';
+} else {
+    $pageTitle = "It's a Match!";
+}
+$eyebrow   = $session['group_name'] . ' · ' . $session['title'];
+$backUrl   = 'session/index.php';
+$extraCss  = ['assets/css/swipe.css'];
+require __DIR__ . '/../includes/header.php';
+?>
+
+<?php if ($session['status'] === 'matched' && $spot): ?>
+    <!-- ===== Matched ===== -->
+    <section class="card card--peach result-card">
+        <?php if ($spot['photo_path']): ?>
+            <img class="result-card__photo" src="<?= e(url($spot['photo_path'])) ?>" alt="<?= e($spot['name']) ?>">
+        <?php else: ?>
+            <div class="result-card__photo result-card__photo--empty" aria-hidden="true"><?= e(mb_substr($spot['name'], 0, 1)) ?></div>
+        <?php endif; ?>
+
+        <?php if ($byWheel): ?>
+            <p class="muted result-card__lead">The wheel picked &#127905;</p>
+        <?php else: ?>
+            <p class="muted result-card__lead">Everyone swiped right on</p>
+        <?php endif; ?>
+        <h2 class="result-card__name"><?= e($spot['name']) ?></h2>
+
+        <div class="spot-card__badges">
+            <span class="badge badge--<?= e($spot['halal_status']) ?>"><?= e(halal_label($spot['halal_status'])) ?></span>
+            <span class="badge"><?= e($spot['cuisine']) ?></span>
+            <span class="badge"><?= e(price_label((int) $spot['price_range'])) ?></span>
+        </div>
+
+        <p class="spot-card__rating">
+            <?php if ($spot['avg_rating'] !== null): ?>
+                &#9733; <?= e($spot['avg_rating']) ?> (<?= e($spot['review_count']) ?> reviews)
+            <?php else: ?>
+                &#9734; No reviews yet
+            <?php endif; ?>
+        </p>
+        <p class="muted">&#128205; <?= e($spot['address']) ?></p>
+        <?php if ($spot['description']): ?>
+            <p><?= e($spot['description']) ?></p>
+        <?php endif; ?>
+
+        <?php if ($dishes): ?>
+            <h3>Must try</h3>
+            <ul class="list result-dishes">
+                <?php foreach ($dishes as $dish): ?>
+                    <li><span><?= e($dish['dish_name']) ?></span> <strong>RM<?= e(number_format((float) $dish['price'], 2)) ?></strong></li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+
+        <?php if ($session['matched_at']): ?>
+            <p class="muted"><?= $byWheel ? 'Decided on' : 'Matched on' ?> <?= e(date('j M Y, g:i a', strtotime($session['matched_at']))) ?></p>
+        <?php endif; ?>
+    </section>
+
+    <div class="stack">
+        <a class="btn btn--accent btn--block" href="<?= e(url('foodspot/view.php?id=' . $spot['spot_id'])) ?>">View food spot &amp; map</a>
+        <?php if ($myReviewId): ?>
+            <a class="btn btn--primary btn--block" href="<?= e(url('review/edit.php?id=' . $myReviewId)) ?>">Edit my review</a>
+        <?php else: ?>
+            <a class="btn btn--primary btn--block" href="<?= e(url('review/create.php?spot_id=' . $spot['spot_id'] . '&session_id=' . $sessionId)) ?>">Review after eating</a>
+        <?php endif; ?>
+    </div>
+
+    <!-- ===== Tell the group / get there / save the date ===== -->
+    <section class="card match-plan" aria-labelledby="match-plan-title">
+        <h2 class="match-plan__title" id="match-plan-title">Make it happen</h2>
+        <div class="match-plan__actions">
+            <!-- Without JavaScript this is a plain WhatsApp link; match-share.js uses
+                 the phone's share sheet (navigator.share) when it is available. -->
+            <a class="btn btn--secondary btn--block" id="share-group"
+               href="<?= e($waUrl) ?>" target="_blank" rel="noopener"
+               data-share-title="<?= e($spot['name']) ?>"
+               data-share-text="<?= e($shareText) ?>">&#128228; Share to group</a>
+            <a class="btn btn--secondary btn--block" href="<?= e($mapsUrl) ?>" target="_blank" rel="noopener">&#129517; Open in Google Maps</a>
+        </div>
+
+        <form class="match-plan__calendar" method="get" action="<?= e(url('session/ics.php')) ?>">
+            <input type="hidden" name="id" value="<?= e($sessionId) ?>">
+            <p class="match-plan__label">&#128197; Add to calendar</p>
+            <div class="match-plan__when">
+                <div class="field">
+                    <label for="ics-day">Day</label>
+                    <select class="input" id="ics-day" name="day">
+                        <option value="today">Today</option>
+                        <option value="tomorrow">Tomorrow</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="ics-time">Time</label>
+                    <input class="input" type="time" id="ics-time" name="time" value="19:00" required>
+                </div>
+            </div>
+            <button type="submit" class="btn btn--primary btn--block">Download calendar event (.ics)</button>
+        </form>
+        <p class="muted match-plan__status" id="share-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <?php if (!$byWheel): ?>
+        <!-- One short burst of emoji confetti (hidden when the user prefers less motion). -->
+        <div class="match-confetti" id="match-confetti" aria-hidden="true">
+            <span>&#127881;</span><span>&#127836;</span><span>&#10024;</span><span>&#127829;</span>
+            <span>&#127881;</span><span>&#129361;</span><span>&#10024;</span><span>&#127835;</span>
+        </div>
+    <?php endif; ?>
+
+<?php elseif ($session['status'] === 'matched'): ?>
+    <!-- The matched spot was deleted later (matched_spot_id became NULL). -->
+    <div class="card card--peach">
+        <p>This session had a match, but that food spot no longer exists.</p>
+    </div>
+
+<?php else: ?>
+    <!-- ===== No match: the deck ran out ===== -->
+    <section class="card card--peach result-card">
+        <p class="swipe-empty__emoji" aria-hidden="true">&#129300;</p>
+        <h2 class="result-card__name">Nobody agreed on one spot</h2>
+        <p class="muted">Everyone finished the deck without a spot that ALL of you liked.</p>
+        <?php if ($topSpot): ?>
+            <p>Closest to a match:
+                <a href="<?= e(url('foodspot/view.php?id=' . $topSpot['spot_id'])) ?>"><strong><?= e($topSpot['name']) ?></strong></a>
+                (<?= e($topSpot['likes']) ?> of <?= count($people) ?> liked it)
+            </p>
+        <?php endif; ?>
+    </section>
+
+    <div class="stack">
+        <a class="btn btn--accent btn--block" href="<?= e(url('wheel/index.php?session_id=' . $sessionId)) ?>">&#127905; Spin the wheel</a>
+        <a class="btn btn--secondary btn--block" href="<?= e(url('session/create.php?group_id=' . $session['group_id'])) ?>">Start a new session</a>
+    </div>
+<?php endif; ?>
+
+<!-- Who was in this session -->
+<div class="section-head">
+    <h2>Who swiped</h2>
+    <span class="muted"><?= count($people) ?> people</span>
+</div>
+<ul class="list">
+    <?php foreach ($people as $person): ?>
+        <li class="member-row">
+            <?php if ($person['avatar_path']): ?>
+                <img class="avatar" src="<?= e(url($person['avatar_path'])) ?>" alt="">
+            <?php else: ?>
+                <span class="avatar avatar--initials" aria-hidden="true"><?= e(initials($person['full_name'])) ?></span>
+            <?php endif; ?>
+            <span class="member-row__text"><strong><?= e($person['full_name']) ?></strong></span>
+        </li>
+    <?php endforeach; ?>
+</ul>
+
+<?php
+if ($spot) {
+    $extraJs = ['assets/js/match-share.js'];
+}
+require __DIR__ . '/../includes/footer.php';
+?>

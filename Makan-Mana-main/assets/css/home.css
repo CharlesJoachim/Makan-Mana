@@ -1,0 +1,227 @@
+/* =====================================================================
+   home.css - Home dashboard (home.php) + navigation extras (includes/nav.php)
+   Builds on app.css: same colours (var(--color-...)), radius and spacing.
+
+   Part A: Navigation  (loaded on EVERY logged-in page by nav.php)
+   Part B: Home dashboard (only used by home.php)
+   ===================================================================== */
+
+/* =========================== A. Navigation =========================== */
+
+/* Six tabs instead of five: slightly smaller labels so "Food Spots" fits. */
+.bottom-nav--six .bottom-nav__item {
+    min-width: 0;            /* allow flex items to shrink on small phones */
+    padding: 0 2px;
+    font-size: 0.7rem;
+}
+.bottom-nav__label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+/* Little orange dot under the active tab (Figma orange accent). */
+.bottom-nav__item.is-active .bottom-nav__icon {
+    position: relative;
+}
+.bottom-nav__item.is-active .bottom-nav__icon::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -3px;
+    width: 5px;
+    height: 5px;
+    margin-left: -2.5px;
+    border-radius: 50%;
+    background: var(--color-orange);
+}
+
+/* Admin bar: sits just above the bottom tabs, only rendered for admins. */
+.admin-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(62px + env(safe-area-inset-bottom));  /* height of the tab bar */
+    max-width: 480px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-peach);
+    overflow-x: auto;        /* scroll sideways if the links do not fit */
+    white-space: nowrap;
+}
+.admin-bar__label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-orange-dark);
+}
+.admin-bar__link {
+    padding: 4px 12px;
+    border: 1.5px solid var(--color-orange);
+    border-radius: var(--radius-pill);
+    background: #fff;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--color-orange-dark);
+    text-decoration: none;
+}
+/* Extra room at the bottom of the page so the admin bar does not cover content. */
+.app:has(.admin-bar) { padding-bottom: 130px; }
+
+
+/* ========================== B. Home dashboard ========================= */
+
+/* Text only for screen readers (keeps headings in the outline). */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* 1. Greeting */
+.home-hero { margin-bottom: var(--space-4); }
+.home-hero__hello {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 500;
+    color: var(--color-muted);
+}
+.home-hero__name { margin-bottom: var(--space-2); }
+
+/* 2. Quick actions: two big rounded buttons side by side */
+.quick-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+}
+.quick-action {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-1);
+    min-height: 96px;
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: 22px;
+    background: #fff;
+    font-weight: 600;
+    color: var(--color-text);
+    text-decoration: none;
+}
+.quick-action--accent {
+    background: var(--color-orange);
+    border-color: var(--color-orange);
+    color: #fff;
+}
+.quick-action__icon { font-size: 1.5rem; }
+
+/* "Start session" with several groups: <details> drop-down */
+.quick-action--menu summary {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    list-style: none;        /* hide the default triangle */
+    cursor: pointer;
+}
+.quick-action--menu summary::-webkit-details-marker { display: none; }
+.quick-menu {
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 6px);
+    right: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: 18px;
+    background: #fff;
+    color: var(--color-text);
+    font-weight: 500;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+.quick-menu p { margin: 0 0 var(--space-1); font-size: 0.85rem; }
+.quick-menu a {
+    padding: var(--space-2) var(--space-3);
+    border-radius: 12px;
+    color: var(--color-text);
+    text-decoration: none;
+}
+.quick-menu a:hover { background: var(--color-peach); }
+
+/* Join with code card */
+.join-card { padding: var(--space-4) var(--space-5); }
+.join-card__label {
+    display: block;
+    margin-bottom: var(--space-2);
+    font-weight: 600;
+}
+.join-card__row {
+    display: flex;
+    gap: var(--space-2);
+}
+.join-card__input {
+    flex: 1;
+    min-width: 0;
+    border-color: transparent;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;   /* looks like the invite code card */
+}
+.join-card__row .btn { min-height: 52px; }
+
+/* 3. Active session cards */
+.session-card {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+    margin-bottom: var(--space-3);
+    background: var(--color-peach);
+    border-color: transparent;
+    color: inherit;
+    text-decoration: none;
+}
+
+.empty-note { margin-top: 0; }
+
+/* 6. Review cards */
+.review-card {
+    padding: var(--space-4);
+    margin-bottom: var(--space-3);
+    border-radius: 22px;
+}
+.review-card .member-row { padding: 0; gap: var(--space-3); }
+.avatar--small { width: 40px; height: 40px; font-size: 0.85rem; }
+.review-card__spot {
+    font-weight: 600;
+    color: var(--color-text);
+    text-decoration: none;
+}
+.review-card__comment {
+    margin: var(--space-2) 0 0;
+    color: var(--color-text);
+}
+.review-card__edit {
+    display: inline-block;
+    margin-top: var(--space-2);
+    font-size: 0.85rem;
+}
+.stars {
+    flex-shrink: 0;
+    color: var(--color-orange);
+    letter-spacing: 1px;
+}
+.stars__empty { color: var(--color-border); }
+
+.home-footnote { margin-top: var(--space-6); font-size: 0.9rem; }

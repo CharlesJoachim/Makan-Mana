@@ -1,0 +1,111 @@
+/* =====================================================================
+   assets/css/map.css - Module B (Charles): food spot map view
+   Used by foodspot/map.php together with assets/vendor/leaflet/leaflet.css.
+   Colours come from the design tokens in app.css (var(--color-...)).
+   ===================================================================== */
+
+/* ---------- Filter card ---------- */
+.map-filters { padding: var(--space-4); }
+.map-filters__row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;   /* two dropdowns side by side on a phone */
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+}
+.map-filters__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+.map-filters__actions .btn { min-height: 44px; font-size: 1rem; }
+
+/* ---------- Map box ---------- */
+.map-wrap { position: relative; margin-bottom: var(--space-4); }
+.map-box {
+    height: 60vh;
+    min-height: 320px;
+    max-height: 560px;
+    border-radius: var(--radius-card);
+    border: 1px solid var(--color-border);
+    overflow: hidden;
+    background: var(--color-peach);    /* shown behind the tiles / when offline */
+    z-index: 0;                        /* keep Leaflet panes under the bottom nav */
+}
+/* Offline: soft dotted background so the pins are still easy to see. */
+.map-box--offline {
+    background-color: var(--color-peach);
+    background-image: radial-gradient(var(--color-peach-strong) 1px, transparent 1px);
+    background-size: 16px 16px;
+}
+.map-box--empty { height: 120px; min-height: 0; }
+
+/* "Campus" + "Locate me" buttons floating on the map (top right). */
+.map-controls {
+    position: absolute;
+    top: var(--space-3);
+    right: var(--space-3);
+    z-index: 500;                      /* above Leaflet tiles + markers, below popups */
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+.map-btn {
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    background: #fff;
+    padding: 8px 14px;
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+.map-btn:hover { border-color: var(--color-orange); }
+.map-btn:disabled { opacity: 0.6; cursor: wait; }
+.map-btn[hidden] { display: none; }
+
+/* Message under the map (tiles failed, location denied ...). */
+.map-notice {
+    margin: var(--space-2) 0 0;
+    padding: var(--space-3) var(--space-4);
+    border-radius: 16px;
+    background: var(--color-peach);
+    color: var(--color-orange-dark);
+    font-size: 0.95rem;
+}
+
+/* Notice above the map (bad ?spot_id=). */
+.map-notice--top { margin: 0 0 var(--space-3); }
+
+/* "Showing <spot> · Show all spots" bar (map.php?spot_id=...). */
+.map-focus {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-radius: 16px;
+    background: var(--color-peach);
+}
+.map-focus a { font-weight: 600; color: var(--color-orange-dark); }
+
+/* Highlighted marker: the default blue pin turned orange (size is set in map.js). */
+.leaflet-marker-icon.map-marker--focus { filter: hue-rotate(175deg) saturate(1.6) brightness(1.05); }
+.leaflet-marker-shadow.map-marker--focus { filter: none; }
+
+/* ---------- Popup ---------- */
+.leaflet-popup-content-wrapper { border-radius: 18px; }
+.leaflet-container { font-family: var(--font); }
+.map-popup { min-width: 180px; }
+.map-popup__name { display: block; font-size: 1.05rem; margin-bottom: 2px; }
+.map-popup__meta,
+.map-popup__rating { margin: 4px 0; color: var(--color-muted); }
+.map-popup__pill { padding: 3px 12px; font-size: 0.8rem; }
+.leaflet-container a.map-popup__link { display: inline-block; margin-top: 4px; font-weight: 600; color: var(--color-orange-dark); }
+.leaflet-container a.map-popup__link--gmaps { display: block; font-weight: 500; }
+
+/* ---------- List under the map ---------- */
+.map-list .list-row { border-bottom: 1px solid var(--color-border); padding: var(--space-3) 0; }
+.map-list .member-row__text { flex: 1; }

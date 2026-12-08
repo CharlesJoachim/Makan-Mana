@@ -1,0 +1,29 @@
+# Render Blueprint for Makan Mana? (free web service, deploys from main).
+# Setup steps: deploy/README.md
+# The two Supabase secrets are marked sync:false. Render asks for them when you
+# create the Blueprint and stores them in your Render dashboard, never in git.
+services:
+  - type: web
+    name: makan-mana
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    dockerfilePath: ./Dockerfile
+    autoDeploy: true
+    healthCheckPath: /auth/login.php
+    envVars:
+      # Paste from SUPABASE_.txt when Render asks:
+      - key: SUPABASE_DB_URL
+        sync: false
+      - key: SUPABASE_DB_PASSWORD
+        sync: false
+      # Session pooler (IPv4). Render has no IPv6, so the direct
+      # db.<ref>.supabase.co host would not connect.
+      - key: DB_HOST
+        value: aws-0-ap-southeast-1.pooler.supabase.com
+      - key: DB_USER
+        value: postgres.czrhpmrwmzxsekosmkux
+      # Hide error details on the public site.
+      - key: APP_DEBUG
+        value: "0"

@@ -1,0 +1,97 @@
+/* =====================================================================
+   review.css - Module C2 Visit Review (Siaw)
+   Loaded only by review/*.php through  $extraCss = ['assets/css/review.css'];
+   Uses the colour tokens from app.css (--color-orange, --color-peach ...).
+   ===================================================================== */
+
+/* ---------- Read-only stars: ★★★★☆ ---------- */
+.stars { font-size: 1.25rem; letter-spacing: 0.08em; white-space: nowrap; }
+.stars__on  { color: var(--color-orange); }
+.stars__off { color: var(--color-border); }
+
+/* ---------- Tap-to-rate stars (5 radio buttons) ----------
+   HTML order is 5,4,3,2,1 and flex "row-reverse" shows them as 1..5.
+   "input:checked ~ label" colours the checked star AND every star printed
+   after it = all stars to its LEFT on screen. Same trick for :hover. */
+.star-field { border: 0; margin: 0; padding: 0; }
+.star-field legend { font-weight: 600; margin-bottom: var(--space-2); padding: 0; }
+
+.star-input {
+    display: inline-flex;
+    flex-direction: row-reverse;
+    gap: var(--space-1);
+}
+.star-input input {           /* hide the round radio, keep it usable */
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+.star-input label {
+    font-size: 2.6rem;        /* big tap target for phones */
+    line-height: 1;
+    color: var(--color-border);
+    cursor: pointer;
+    transition: color 0.12s, transform 0.12s;
+}
+.star-input input:checked ~ label,
+.star-input label:hover,
+.star-input label:hover ~ label { color: var(--color-orange); }
+.star-input label:active { transform: scale(1.15); }
+.star-input input:focus-visible + label { outline: 3px solid var(--color-orange); outline-offset: 2px; border-radius: 8px; }
+.star-hint { margin: var(--space-1) 0 0; font-size: 0.9rem; }
+
+/* Text only for screen readers */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* ---------- "It's a Match!" peach card on create/edit ---------- */
+.review-match p { margin: 0; }
+.review-match__spot { font-size: 1.5rem; font-weight: 700; margin: var(--space-1) 0 !important; }
+
+/* ---------- Average rating card (spot view) ---------- */
+.review-summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+.review-summary p { margin: 0; }
+.review-summary__avg {
+    font-size: 3rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+/* ---------- One review ---------- */
+.review-card { padding: var(--space-4) var(--space-5); }
+.review-card__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+.review-card__head a { color: inherit; text-decoration: none; }
+.review-card__rating { margin: var(--space-3) 0 0; display: flex; align-items: center; gap: var(--space-2); }
+.review-card__comment { margin: var(--space-2) 0 0; white-space: normal; overflow-wrap: anywhere; }
+.review-card__actions {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+}
+.review-card__actions form { margin: 0; }
+.review-card__actions .btn { min-height: 44px; font-size: 0.95rem; }
+
+.review-photo {
+    width: 100%;
+    max-height: 260px;
+    object-fit: cover;
+    border-radius: 18px;
+    margin: var(--space-3) 0;
+}
+.review-remove-photo { display: inline-block; margin-bottom: var(--space-3); }
+.review-delete { margin-top: var(--space-5); }

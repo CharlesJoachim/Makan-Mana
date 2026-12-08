@@ -1,0 +1,149 @@
+/* =====================================================================
+   assets/css/ui.css - shared UI polish (loaded on every page by footer.php)
+   Uses the tokens from app.css. Ready-made classes for every module:
+
+   1. Toasts          window.mmToast('Saved!', 'success')   (see ui.js)
+   2. Button spinner  added automatically to POST form buttons (see ui.js)
+                      or by hand: <span class="mm-spinner"></span>
+   3. Skeletons       grey shimmering placeholders while something loads:
+        <div class="skeleton skeleton--card"></div>
+        <div class="skeleton-row">
+            <span class="skeleton skeleton--avatar"></span>
+            <span class="skeleton-row__lines">
+                <span class="skeleton skeleton--text"></span>
+                <span class="skeleton skeleton--text skeleton--short"></span>
+            </span>
+        </div>
+   4. Empty state     when a list has nothing in it yet:
+        <div class="empty-state">
+            <div class="empty-state__icon" aria-hidden="true">🍽️</div>
+            <h2 class="empty-state__title">No dishes yet</h2>
+            <p class="empty-state__text">Add the first dish for this food spot.</p>
+            <a class="btn btn--accent" href="...">Add a dish</a>
+        </div>
+   5. Error page      .error-page (used by 404.php and 500.php)
+   ===================================================================== */
+
+/* ---------- 1. Toasts ---------- */
+.mm-toasts {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(84px + env(safe-area-inset-bottom)); /* above the bottom nav */
+    z-index: 1000;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 0 var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    pointer-events: none;
+}
+.mm-toast {
+    pointer-events: auto;
+    padding: var(--space-3) var(--space-4);
+    border-radius: 18px;
+    font-weight: 500;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+    background: var(--color-peach);
+    color: var(--color-orange-dark);
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.2s, transform 0.2s;
+    cursor: pointer;
+}
+.mm-toast.is-visible { opacity: 1; transform: none; }
+.mm-toast--success { background: var(--color-green-bg); color: var(--color-green-text); }
+.mm-toast--error   { background: #fdecec;              color: var(--color-red); }
+
+/* ---------- 2. Spinner + loading buttons ---------- */
+.mm-spinner {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 1em;
+    height: 1em;
+    margin-right: 0.5em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    vertical-align: -0.15em;
+    animation: mm-spin 0.7s linear infinite;
+}
+.btn.is-loading:disabled,
+.link-button.is-loading:disabled { opacity: 0.7; cursor: progress; }
+
+@keyframes mm-spin { to { transform: rotate(360deg); } }
+
+/* ---------- 3. Skeletons ---------- */
+.skeleton {
+    display: block;
+    border-radius: 12px;
+    background: linear-gradient(90deg, #f0f0f0 25%, #f8f8f8 50%, #f0f0f0 75%);
+    background-size: 200% 100%;
+    animation: mm-shimmer 1.2s ease-in-out infinite;
+}
+.skeleton--text   { height: 0.9em; margin: 0.35em 0; }
+.skeleton--short  { width: 60%; }
+.skeleton--title  { height: 1.6em; width: 70%; margin-bottom: var(--space-3); }
+.skeleton--avatar { width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0; }
+.skeleton--card   { height: 120px; border-radius: var(--radius-card); margin-bottom: var(--space-4); }
+.skeleton--image  { aspect-ratio: 4 / 3; border-radius: 22px; }
+
+.skeleton-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-2) 0;
+}
+.skeleton-row__lines { flex: 1; }
+
+@keyframes mm-shimmer {
+    from { background-position: 200% 0; }
+    to   { background-position: -200% 0; }
+}
+
+/* ---------- 4. Empty state ---------- */
+.empty-state {
+    text-align: center;
+    padding: var(--space-6) var(--space-4);
+    border: 1.5px dashed var(--color-border);
+    border-radius: var(--radius-card);
+    margin: var(--space-4) 0;
+}
+.empty-state__icon  { font-size: 2.6rem; line-height: 1; margin-bottom: var(--space-3); }
+.empty-state__title { margin: 0 0 var(--space-2); font-size: 1.2rem; }
+.empty-state__text  { margin: 0 0 var(--space-4); color: var(--color-muted); }
+.empty-state__text:last-child { margin-bottom: 0; }
+
+/* ---------- 5. Error pages (404 / 500) ---------- */
+.error-page {
+    text-align: center;
+    padding: var(--space-6) 0;
+}
+.error-page__icon  { font-size: 4rem; line-height: 1; margin-bottom: var(--space-4); }
+.error-page__code  {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+}
+.error-page__title { font-size: 1.8rem; margin: var(--space-2) 0 var(--space-3); }
+.error-page__text  { color: var(--color-muted); margin: 0 auto var(--space-5); max-width: 320px; }
+.error-page .stack { max-width: 320px; margin: 0 auto; }
+.error-page__detail {
+    text-align: left;
+    white-space: pre-wrap;
+    word-break: break-word;
+    background: var(--color-peach);
+    padding: var(--space-3);
+    border-radius: 12px;
+    font-size: 0.85rem;
+    margin-top: var(--space-5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mm-spinner, .skeleton { animation-duration: 2.5s; }
+    .mm-toast { transition: none; }
+}

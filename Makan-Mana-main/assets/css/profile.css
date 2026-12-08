@@ -1,0 +1,78 @@
+/*
+ * assets/css/profile.css - extra styles for Module A1 (User Profile) only.
+ * Loaded with $extraCss = ['assets/css/profile.css'] on the profile/ pages.
+ * Everything else (cards, chips, pills, buttons) comes from app.css.
+ */
+
+/* Big round avatar on the profile + edit pages */
+.avatar--xl {
+    width: 96px;
+    height: 96px;
+    font-size: 2rem;
+}
+
+/* Profile header card: avatar, name, email in the middle */
+.profile-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    text-align: center;
+}
+.profile-hero__name  { margin: var(--space-2) 0 0; font-size: 1.6rem; }
+.profile-hero__email { margin: 0; color: var(--color-orange-dark); word-break: break-all; }
+.profile-hero__bio   { margin: var(--space-2) 0 0; }
+.profile-hero__since { margin: 0; font-size: 0.9rem; }
+
+/* Groups / reviews count tiles */
+.profile-stats { margin-bottom: var(--space-4); }
+.profile-stat {
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-1);
+}
+.profile-stat__number { font-size: 1.8rem; font-weight: 800; color: var(--color-orange); }
+
+/* Read-only chip: always looks "selected" (orange outline), not clickable */
+.chip--static { cursor: default; }
+.chip--static span {
+    background: var(--color-peach);
+    border-color: var(--color-orange);
+    color: var(--color-orange-dark);
+}
+
+.profile-actions { margin-top: var(--space-5); }
+
+/* Edit page: avatar next to the file picker */
+.profile-avatar-field {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+.profile-avatar-field > div { flex: 1; min-width: 0; }
+
+/* A normal (visible) checkbox with its text */
+.profile-checkbox {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    font-weight: 400;
+    cursor: pointer;
+}
+
+.profile-password { margin-top: var(--space-6); }
+.profile-password h2 { margin-top: 0; }
+
+/* Delete page: list of consequences */
+.profile-consequences { margin: var(--space-2) 0 0; padding-left: 1.2em; }
+.profile-consequences li + li { margin-top: var(--space-1); }
+
+/* Admin user list search box */
+.profile-search { margin-bottom: var(--space-3); }
+.profile-search__row {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-1);
+}
+.profile-search__row .input { flex: 1; min-width: 0; }

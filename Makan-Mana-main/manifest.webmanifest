@@ -1,0 +1,19 @@
+{
+  "name": "Makan Mana?",
+  "short_name": "Makan Mana",
+  "description": "Decide where your group eats - swipe, spin the wheel and review food spots together.",
+  "lang": "en",
+  "start_url": "./home.php",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#f07b3f",
+  "background_color": "#ffffff",
+  "categories": ["food", "lifestyle", "social"],
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

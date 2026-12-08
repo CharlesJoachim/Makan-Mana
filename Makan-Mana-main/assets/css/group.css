@@ -1,0 +1,75 @@
+/* =====================================================================
+   group.css - extra styles for Module A2 (Friend Group) pages only.
+   Loaded with  $extraCss = ['assets/css/group.css'];  on group/*.php.
+   Everything else (cards, pills, member rows, buttons) comes from app.css.
+   ===================================================================== */
+
+/* ---------- "My groups" cards ---------- */
+.group-list { margin-top: var(--space-5); }
+
+.group-card {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 0.15s, background 0.15s;
+}
+.group-card:hover,
+.group-card:focus-visible {
+    border-color: var(--color-orange);
+    background: var(--color-peach);
+}
+
+.group-card__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+.group-card__name { margin: 0; font-size: 1.25rem; }
+
+.group-card__foot {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+}
+
+.group-badge { font-size: 0.8rem; padding: 4px 12px; }
+
+/* ---------- Overlapping avatar row ---------- */
+.avatar-stack { display: flex; }
+.avatar--sm {
+    width: 36px;
+    height: 36px;
+    font-size: 0.8rem;
+    border: 2px solid #fff;   /* white ring so overlapping faces stay visible */
+}
+.avatar-stack .avatar + .avatar { margin-left: -10px; }
+.avatar--more {
+    display: grid;
+    place-items: center;
+    background: var(--color-sand);
+    color: var(--color-text);
+    font-weight: 700;
+}
+
+/* ---------- Small helpers ---------- */
+.group-empty { margin-top: var(--space-5); }
+.group-empty p { margin: 0 0 var(--space-2); }
+
+.group-small-link { font-size: 0.9rem; white-space: nowrap; }
+
+/* Compact pill button (Remove / New code) next to other content. */
+.group-btn-sm {
+    min-height: 40px;
+    padding: 0 var(--space-4);
+    font-size: 0.95rem;
+}
+
+.group-actions { margin-top: var(--space-6); }
+
+/* Feedback for the copy button (app.js adds .is-copied for 1.5 s). */
+.icon-button.is-copied {
+    background: var(--color-green-bg);
+    color: var(--color-green-text);
+}

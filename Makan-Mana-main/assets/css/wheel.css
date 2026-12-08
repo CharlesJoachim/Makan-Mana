@@ -1,0 +1,61 @@
+/* =====================================================================
+   assets/css/wheel.css - "Spin the wheel" page (wheel/index.php)
+   Uses the colours from app.css (var(--color-...)).
+   ===================================================================== */
+
+.wheel-title { margin-bottom: var(--space-2); }
+.wheel-source { margin: var(--space-3) 0 var(--space-4); }
+
+/* Wheel box: the canvas with a pointer triangle on top. */
+.wheel {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    margin: var(--space-4) auto var(--space-5);
+    max-width: 320px;
+}
+.wheel__canvas {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border-radius: 50%;
+    box-shadow: 0 10px 30px rgba(240, 123, 63, 0.25);
+}
+/* Pointer at the top: a downward orange triangle. */
+.wheel__pointer {
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    z-index: 1;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 16px solid transparent;
+    border-right: 16px solid transparent;
+    border-top: 28px solid var(--color-text);
+    filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.2));
+}
+
+/* Result card (peach card from app.css + these extras). */
+.wheel-result { margin-top: var(--space-5); text-align: center; }
+.wheel-result__label {
+    margin: 0;
+    font-size: 0.9rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+}
+.wheel-result__name {
+    margin: var(--space-2) 0;
+    font-size: 1.7rem;
+    font-weight: 800;
+    color: var(--color-orange-dark);
+}
+.wheel-result__actions {
+    display: grid;
+    grid-template-columns: 1fr 1.5fr;   /* same 1 : 1.5 ratio as .button-row */
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+}
+.wheel-result__actions form { margin: 0; }
+.wheel-result__hint { font-size: 0.85rem; margin: var(--space-3) 0 0; }

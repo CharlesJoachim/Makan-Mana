@@ -1,0 +1,364 @@
+/* =====================================================================
+   Makan Mana? - design system (from the Figma group lobby screen)
+   Mobile-first: designed for a phone, then centred on bigger screens.
+
+   Building blocks (see demo/lobby.php for every one in use):
+     .card / .card--peach        rounded boxes (invite code card)
+     .chip                       selectable pill (checkbox inside)
+     .pill--ready / --choosing   status pills
+     .member-row + .avatar       person row with photo or initials
+     .btn--primary / --secondary pill buttons
+     .input / .field             form fields
+   ===================================================================== */
+
+/* ---------- 1. Design tokens (change colours in ONE place) ---------- */
+:root {
+    --color-bg:            #ffffff;
+    --color-text:          #1f1f1f;   /* headings + body */
+    --color-muted:         #6f6f6f;   /* "You", "No dietary needs", hints */
+    --color-border:        #e6e6e6;   /* chip outline */
+
+    --color-peach:         #fdeee3;   /* invite card, "I'm ready" button */
+    --color-peach-strong:  #fbe2d2;
+    --color-orange:        #f07b3f;   /* accent: selected chip border */
+    --color-orange-dark:   #b9461a;   /* text on peach ("Vegetarian", "Choosing...") */
+
+    --color-green-bg:      #e7f6ec;   /* "Ready" pill */
+    --color-green-text:    #23804a;
+
+    --color-sand:          #ebe4df;   /* "Continue" secondary button */
+    --color-red:           #c62828;   /* errors */
+
+    --radius-card: 28px;
+    --radius-pill: 999px;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+
+    --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+}
+
+/* ---------- 2. Base ---------- */
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font);
+    font-size: 16px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--color-orange-dark); }
+img { max-width: 100%; display: block; }
+
+h1, h2, h3 { margin: 0 0 var(--space-3); line-height: 1.2; }
+h2 { font-size: 1.45rem; font-weight: 700; margin-top: var(--space-5); }
+h3 { font-size: 1.1rem; font-weight: 600; }
+
+/* The phone-width column. */
+.app {
+    max-width: 480px;
+    margin: 0 auto;
+    min-height: 100vh;
+    padding-bottom: 84px;   /* room for the bottom nav */
+}
+.page { padding: 0 var(--space-4) var(--space-5); }
+
+/* ---------- 3. Top bar + page title ---------- */
+.topbar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    min-height: 56px;
+}
+.topbar__back {
+    font-size: 2rem;
+    line-height: 1;
+    color: var(--color-text);
+    text-decoration: none;
+}
+.topbar__eyebrow {
+    flex: 1;
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+}
+.topbar__logout { margin: 0; }
+
+.page-title {
+    font-size: 2rem;        /* "Weekend Lunch Gang" */
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin-bottom: var(--space-5);
+}
+
+.lead  { font-size: 1.1rem; color: var(--color-muted); margin-top: 0; }
+.muted { color: var(--color-muted); }
+.text-center { text-align: center; }
+
+.section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-top: var(--space-5);
+}
+.section-head h2 { margin: 0 0 var(--space-3); }
+
+/* ---------- 4. Cards ---------- */
+.card {
+    background: #fff;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    padding: var(--space-5);
+    margin-bottom: var(--space-4);
+}
+.card--peach {
+    background: var(--color-peach);
+    border-color: transparent;
+}
+
+/* Invite code card: label + big code + round copy button */
+.invite-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+}
+.invite-card__label {
+    margin: 0;
+    font-size: 0.9rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+}
+.invite-card__code {
+    margin: var(--space-1) 0 0;
+    font-size: 2.1rem;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+}
+
+.icon-button {
+    flex-shrink: 0;
+    width: 52px;
+    height: 52px;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    font-size: 1.3rem;
+    cursor: pointer;
+}
+
+.tile {
+    display: flex;
+    align-items: center;
+    min-height: 84px;
+    margin: 0;
+    padding: var(--space-4);
+    font-weight: 600;
+    color: var(--color-text);
+    text-decoration: none;
+    border-radius: 22px;
+}
+.grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+}
+
+/* ---------- 5. Member rows + avatars ---------- */
+.list { list-style: none; margin: 0; padding: 0; }
+
+.member-row,
+.list-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-2) 0;
+    color: inherit;
+    text-decoration: none;
+}
+.member-row__text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.member-row__text strong { font-size: 1.1rem; font-weight: 600; }
+.list-row__chevron { font-size: 1.6rem; color: var(--color-muted); }
+
+.avatar {
+    flex-shrink: 0;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+.avatar--initials {
+    display: grid;
+    place-items: center;
+    background: var(--color-peach-strong);
+    color: var(--color-orange-dark);
+    font-weight: 700;
+}
+
+/* ---------- 6. Status pills ---------- */
+.pill {
+    display: inline-block;
+    padding: 6px 18px;
+    border-radius: var(--radius-pill);
+    font-size: 0.95rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+.pill--ready    { background: var(--color-green-bg); color: var(--color-green-text); }
+.pill--choosing { background: var(--color-peach);    color: var(--color-orange-dark); }
+.pill--neutral  { background: #f2f2f2;               color: var(--color-muted); }
+
+/* ---------- 7. Selectable chips ----------
+   <label class="chip">
+     <input type="checkbox" name="dietary[]" value="2">
+     <span>Vegetarian</span>
+   </label>
+   Works without JavaScript: the hidden checkbox stores the choice. */
+.chip-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-2);
+    margin-bottom: var(--space-3);
+}
+.chip { position: relative; cursor: pointer; }
+.chip input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+.chip span {
+    display: inline-block;
+    padding: 10px 22px;
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    background: #fff;
+    font-size: 1rem;
+    transition: background 0.15s, border-color 0.15s;
+}
+.chip input:checked + span {
+    background: var(--color-peach);
+    border-color: var(--color-orange);
+    color: var(--color-orange-dark);
+}
+.chip input:focus-visible + span { outline: 3px solid var(--color-orange); outline-offset: 2px; }
+
+/* ---------- 8. Buttons (pill shaped) ---------- */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 56px;
+    padding: 0 var(--space-5);
+    border: 0;
+    border-radius: var(--radius-pill);
+    font: inherit;
+    font-size: 1.1rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    color: var(--color-text);
+}
+.btn--primary   { background: var(--color-peach); }       /* "I'm ready" */
+.btn--primary:hover { background: var(--color-peach-strong); }
+.btn--secondary { background: var(--color-sand); }        /* "Continue" */
+.btn--accent    { background: var(--color-orange); color: #fff; }
+.btn--danger    { background: #fdecec; color: var(--color-red); }
+.btn--block     { width: 100%; }
+.btn:disabled   { opacity: 0.5; cursor: not-allowed; }
+
+/* Two buttons side by side at the bottom (1 : 1.5 like the Figma). */
+.button-row {
+    display: grid;
+    grid-template-columns: 1fr 1.5fr;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+}
+
+.link-button {
+    border: 0;
+    background: none;
+    padding: 0;
+    font: inherit;
+    font-size: 0.9rem;
+    color: var(--color-muted);
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+/* ---------- 9. Forms ---------- */
+.stack > * + * { margin-top: var(--space-4); }
+.field label { display: block; font-weight: 600; margin-bottom: var(--space-2); }
+.input,
+select.input,
+textarea.input {
+    width: 100%;
+    min-height: 52px;
+    padding: var(--space-3) var(--space-4);
+    border: 1.5px solid var(--color-border);
+    border-radius: 18px;
+    font: inherit;
+    background: #fff;
+}
+textarea.input { min-height: 110px; resize: vertical; }
+.input:focus { outline: none; border-color: var(--color-orange); }
+.field-error { color: var(--color-red); font-size: 0.9rem; margin: var(--space-1) 0 0; }
+
+/* ---------- 10. Flash messages ---------- */
+.flash {
+    padding: var(--space-3) var(--space-4);
+    border-radius: 18px;
+    margin-bottom: var(--space-4);
+    font-weight: 500;
+}
+.flash--success { background: var(--color-green-bg); color: var(--color-green-text); }
+.flash--error   { background: #fdecec;              color: var(--color-red); }
+.flash--info    { background: var(--color-peach);   color: var(--color-orange-dark); }
+
+/* ---------- 11. Bottom navigation ---------- */
+.bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-width: 480px;
+    margin: 0 auto;
+    display: flex;
+    background: #fff;
+    border-top: 1px solid var(--color-border);
+    padding: var(--space-2) 0 calc(var(--space-2) + env(safe-area-inset-bottom));
+}
+.bottom-nav__item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: 0.75rem;
+    color: var(--color-muted);
+    text-decoration: none;
+}
+.bottom-nav__icon { font-size: 1.3rem; }
+.bottom-nav__item.is-active { color: var(--color-orange-dark); font-weight: 600; }
+
+/* ---------- 12. Bigger screens ---------- */
+@media (min-width: 600px) {
+    .app { border-left: 1px solid var(--color-border); border-right: 1px solid var(--color-border); }
+}

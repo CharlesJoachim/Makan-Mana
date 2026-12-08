@@ -1,0 +1,56 @@
+/* =====================================================================
+   assets/css/session.css - Module C1 (Siaw): swipe session pages.
+   Only small extras; everything else comes from app.css
+   (cards, chips, pills, member rows, pill buttons).
+   ===================================================================== */
+
+/* Session title + filters under the group name in the lobby. */
+.session-meta {
+    margin: calc(-1 * var(--space-4)) 0 var(--space-4);
+}
+
+/* "Continue" while not everyone is ready (a link without href). */
+.btn.is-disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.lobby-hint { font-size: 0.9rem; margin-top: var(--space-3); }
+
+/* Creator tools under the lobby buttons: "Edit filters" + "Cancel session". */
+.lobby-tools {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: var(--space-5);
+    margin-top: var(--space-4);
+    font-size: 0.9rem;
+}
+.lobby-tools form { margin: 0; }
+.link-button--danger { color: var(--color-red); }
+
+/* Filter groups in create.php / edit.php (fieldset without the default box). */
+.filter-set {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+.filter-set legend {
+    padding: 0;
+    font-weight: 600;
+    margin-bottom: var(--space-2);
+}
+.filter-hint { font-size: 0.85rem; margin: 0; }
+
+/* Cancel button on the edit page. */
+.danger-zone {
+    margin-top: var(--space-6);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border);
+}
+
+/* Session list (session/index.php). */
+.session-list li + li { border-top: 1px solid var(--color-border); }
+.session-row { padding: var(--space-3) 0; }

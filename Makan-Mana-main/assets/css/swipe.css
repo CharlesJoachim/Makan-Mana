@@ -1,0 +1,364 @@
+/* =====================================================================
+   assets/css/swipe.css  (Module C - Siaw)
+   Swipe deck (session/swipe.php), "It's a Match!" overlay and the
+   result page (session/match.php). Uses the colour tokens from app.css.
+   ===================================================================== */
+
+/* ---------- Page layout: everything fits on ONE phone screen ----------
+   The swipe page is a column exactly as tall as the space between the top
+   bar and the fixed bottom nav:
+       100dvh - top bar (56px) - bottom nav
+   The deck takes whatever height is left (flex: 1), so the ✖ / ♥ buttons are
+   never hidden under the bottom nav, on short and tall phones alike.
+   dvh = the visible height on phones (without the browser's address bar);
+   the 100vh line before it is a fallback for old browsers.
+   swipe.js then measures the real space (fitToScreen) and sets the exact
+   height, e.g. when a flash message is shown above the deck. */
+.swipe {
+    --topbar-height: 56px;
+    --nav-height: calc(64px + env(safe-area-inset-bottom));   /* bottom tab bar */
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - var(--topbar-height) - var(--nav-height));
+    height: calc(100dvh - var(--topbar-height) - var(--nav-height));
+    min-height: 400px;   /* very small screens: allow scrolling instead of tiny cards */
+}
+/* Admins also see the admin bar above the tabs (130px in total). */
+.app:has(.admin-bar) .swipe { --nav-height: calc(130px + env(safe-area-inset-bottom)); }
+
+/* ---------- Page head ---------- */
+.swipe__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+.swipe__title { font-size: 1.6rem; font-weight: 700; margin: 0; }
+.swipe__progress { margin: 0; white-space: nowrap; }
+.swipe__sub { margin: var(--space-1) 0 var(--space-4); font-size: 0.95rem; }
+.swipe__hint { font-size: 0.85rem; margin: var(--space-3) 0 0; }
+.swipe__message {
+    margin: var(--space-3) 0 0;
+    padding: var(--space-3) var(--space-4);
+    border-radius: 18px;
+    background: #fdecec;
+    color: var(--color-red);
+    font-weight: 500;
+}
+
+/* ---------- The deck: cards stacked on top of each other ---------- */
+.deck {
+    position: relative;
+    flex: 1;             /* fill the space left between the head and the buttons */
+    min-height: 0;
+    max-height: 560px;   /* tall screens: do not stretch the card too much */
+}
+.deck:empty { display: none; }
+
+.spot-card {
+    --depth: 0;                         /* 0 = top card, 1 and 2 = behind it */
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #fff;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    /* Cards behind are a bit smaller and lower. */
+    transform: translateY(calc(var(--depth) * 10px)) scale(calc(1 - var(--depth) * 0.04));
+    transition: transform 0.25s ease;
+    user-select: none;
+}
+.spot-card.is-top {
+    cursor: grab;
+    touch-action: none;                 /* let JS handle the drag (no page scroll) */
+}
+.spot-card.is-dragging { cursor: grabbing; transition: none; }
+.spot-card.is-leaving  { transition: transform 0.25s ease-in; }
+
+.spot-card__photo {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    background: var(--color-peach-strong) center / cover no-repeat;
+}
+.spot-card__photo--empty {
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, var(--color-peach), var(--color-peach-strong));
+}
+.spot-card__initial {
+    font-size: 5rem;
+    font-weight: 800;
+    color: var(--color-orange);
+}
+
+.spot-card__body { padding: var(--space-4) var(--space-5) var(--space-5); }
+.spot-card__name { margin: 0 0 var(--space-2); font-size: 1.45rem; }
+.spot-card__rating { margin: var(--space-2) 0 0; font-weight: 600; color: var(--color-orange-dark); }
+.spot-card__desc { margin: var(--space-2) 0 0; font-size: 0.95rem; }
+
+.spot-card__badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+.badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: var(--radius-pill);
+    background: #f2f2f2;
+    color: var(--color-muted);
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+.badge--halal_certified { background: var(--color-green-bg); color: var(--color-green-text); }
+.badge--muslim_friendly { background: var(--color-peach);    color: var(--color-orange-dark); }
+.badge--non_halal       { background: #fdecec;              color: var(--color-red); }
+.badge--unknown         { background: #f2f2f2;              color: var(--color-muted); }   /* Halal: unverified */
+
+/* Featured signature dish */
+.spot-card__dish {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: 16px;
+    background: var(--color-peach);
+}
+.spot-card__dish-photo { width: 44px; height: 44px; border-radius: 12px; object-fit: cover; }
+.spot-card__dish-label {
+    display: block;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-orange-dark);
+}
+
+/* "YUM" / "NOPE" stamps (opacity is set by swipe.js while dragging) */
+.stamp {
+    position: absolute;
+    top: var(--space-5);
+    padding: 4px 14px;
+    border: 4px solid;
+    border-radius: 12px;
+    font-size: 1.8rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    background: rgba(255, 255, 255, 0.85);
+    opacity: 0;
+    pointer-events: none;
+}
+.stamp--yes { left: var(--space-5);  color: var(--color-green-text); transform: rotate(-12deg); }
+.stamp--no  { right: var(--space-5); color: var(--color-red);        transform: rotate(12deg); }
+
+/* ---------- ✖ / ♥ buttons ---------- */
+.swipe-actions {
+    display: flex;
+    justify-content: center;
+    gap: var(--space-6);
+    margin-top: var(--space-5);
+}
+.swipe-actions[hidden] { display: none; }
+.swipe-btn {
+    width: 72px;
+    height: 72px;
+    border: 0;
+    border-radius: 50%;
+    font-size: 1.9rem;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+    transition: transform 0.1s;
+}
+.swipe-btn:active   { transform: scale(0.92); }
+.swipe-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.swipe-btn--no  { background: #fff;                color: var(--color-red); }
+.swipe-btn--yes { background: var(--color-orange); color: #fff; }
+
+/* ---------- "You've swiped every card" ---------- */
+.swipe-empty { text-align: center; }
+.swipe-empty h2 { margin-top: 0; }
+.swipe-empty__emoji { font-size: 3rem; margin: 0; }
+
+/* ---------- Full-screen "It's a Match!" overlay ---------- */
+.match-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    padding: var(--space-5);
+    overflow: hidden;
+    background: linear-gradient(160deg, var(--color-orange), var(--color-orange-dark));
+    color: #fff;
+    text-align: center;
+    animation: overlay-in 0.3s ease-out;
+}
+.match-overlay[hidden] { display: none; }
+body.has-overlay { overflow: hidden; }
+
+.match-overlay__box { position: relative; width: 100%; max-width: 380px; }
+.match-overlay__title {
+    margin: 0 0 var(--space-5);
+    font-size: 2.6rem;
+    font-weight: 800;
+    animation: pop 0.6s ease-out;
+}
+.match-overlay__photo {
+    width: 180px;
+    height: 180px;
+    margin: 0 auto var(--space-4);
+    border: 6px solid #fff;
+    border-radius: 50%;
+    background: var(--color-peach) center / cover no-repeat;
+}
+.match-overlay__photo--empty {
+    display: grid;
+    place-items: center;
+    font-size: 4rem;
+    font-weight: 800;
+    color: var(--color-orange);
+}
+.match-overlay__text { font-size: 1.15rem; margin-bottom: var(--space-5); }
+.match-overlay__text strong { font-size: 1.5rem; }
+.match-overlay .btn--accent { background: #fff; color: var(--color-orange-dark); }
+
+/* Falling emoji confetti */
+.match-overlay__confetti span {
+    position: absolute;
+    top: -10%;
+    font-size: 2rem;
+    animation: fall 3s linear infinite;
+}
+.match-overlay__confetti span:nth-child(1) { left: 5%;  animation-delay: 0s; }
+.match-overlay__confetti span:nth-child(2) { left: 18%; animation-delay: 1.2s; }
+.match-overlay__confetti span:nth-child(3) { left: 30%; animation-delay: 0.5s; }
+.match-overlay__confetti span:nth-child(4) { left: 44%; animation-delay: 2s; }
+.match-overlay__confetti span:nth-child(5) { left: 57%; animation-delay: 0.8s; }
+.match-overlay__confetti span:nth-child(6) { left: 70%; animation-delay: 1.6s; }
+.match-overlay__confetti span:nth-child(7) { left: 82%; animation-delay: 0.3s; }
+.match-overlay__confetti span:nth-child(8) { left: 93%; animation-delay: 2.4s; }
+
+@keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop {
+    0%   { transform: scale(0.5); opacity: 0; }
+    70%  { transform: scale(1.1); opacity: 1; }
+    100% { transform: scale(1); }
+}
+@keyframes fall {
+    from { transform: translateY(0) rotate(0deg); }
+    to   { transform: translateY(120vh) rotate(360deg); }
+}
+
+/* Short phones (e.g. 375 x 667): smaller gaps and buttons, so the card photo stays big. */
+@media (max-height: 720px) {
+    /* Title on one line ("..." if too long); hide the two help lines. */
+    .swipe__title {
+        min-width: 0;
+        font-size: 1.3rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .swipe__sub,
+    .swipe__hint { display: none; }
+    .swipe__head { margin-bottom: var(--space-3); }
+    .swipe-actions { margin-top: var(--space-3); }
+    .swipe-btn { width: 60px; height: 60px; font-size: 1.6rem; }
+    .spot-card__photo { min-height: 90px; }   /* always show some of the photo */
+    .spot-card__body { padding: var(--space-3) var(--space-4); }
+    .spot-card__name { font-size: 1.2rem; margin-bottom: var(--space-1); }
+    .spot-card__rating { margin-top: var(--space-1); }
+    .spot-card__dish { margin-top: var(--space-2); padding: 6px var(--space-3); }
+}
+
+/* People who prefer less motion: no falling / popping animations. */
+@media (prefers-reduced-motion: reduce) {
+    .match-overlay, .match-overlay__title, .match-overlay__confetti span { animation: none; }
+    .match-overlay__confetti { display: none; }
+    .spot-card { transition: none; }
+}
+
+/* ---------- Result page (session/match.php) ---------- */
+.result-card { text-align: center; }
+.result-card .spot-card__badges { justify-content: center; }
+.result-card__photo {
+    width: 100%;
+    height: 200px;
+    margin-bottom: var(--space-4);
+    border-radius: 20px;
+    object-fit: cover;
+}
+.result-card__photo--empty {
+    display: grid;
+    place-items: center;
+    background: var(--color-peach-strong);
+    font-size: 4rem;
+    font-weight: 800;
+    color: var(--color-orange);
+}
+.result-card__lead { margin: 0; }
+.result-card__name { margin: var(--space-1) 0 var(--space-3); font-size: 1.7rem; }
+.result-dishes li {
+    display: flex;
+    justify-content: space-between;
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--color-peach-strong);
+    text-align: left;
+}
+
+/* =====================================================================
+   Match result: share / directions / calendar + confetti
+   (session/match.php + assets/js/match-share.js)
+   ===================================================================== */
+.match-plan { margin-top: var(--space-5); }
+.match-plan__title { margin: 0 0 var(--space-4); font-size: 1.2rem; }
+.match-plan__actions { display: grid; gap: var(--space-3); }
+.match-plan__calendar {
+    margin-top: var(--space-5);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border);
+}
+.match-plan__label { margin: 0 0 var(--space-3); font-weight: 700; }
+.match-plan__when {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+}
+.match-plan__when .field { margin: 0; }
+.match-plan__status { margin: var(--space-3) 0 0; text-align: center; }
+.match-plan__status:empty { display: none; }
+
+/* Confetti only plays once JS adds .is-playing (never without JS). */
+.match-confetti {
+    display: none;
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 50;
+}
+.match-confetti.is-playing { display: block; }
+.match-confetti span {
+    position: absolute;
+    top: -10%;
+    font-size: 2rem;
+    animation: fall 3s linear 1 both;
+}
+.match-confetti span:nth-child(1) { left: 5%;  animation-delay: 0s; }
+.match-confetti span:nth-child(2) { left: 18%; animation-delay: 0.6s; }
+.match-confetti span:nth-child(3) { left: 30%; animation-delay: 0.25s; }
+.match-confetti span:nth-child(4) { left: 44%; animation-delay: 1s; }
+.match-confetti span:nth-child(5) { left: 57%; animation-delay: 0.4s; }
+.match-confetti span:nth-child(6) { left: 70%; animation-delay: 0.8s; }
+.match-confetti span:nth-child(7) { left: 82%; animation-delay: 0.15s; }
+.match-confetti span:nth-child(8) { left: 93%; animation-delay: 1.2s; }
+
+@media (prefers-reduced-motion: reduce) {
+    .match-confetti, .match-confetti.is-playing { display: none; }
+    .match-confetti span { animation: none; }
+}

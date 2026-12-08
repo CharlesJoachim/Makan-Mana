@@ -1,0 +1,94 @@
+/* =====================================================================
+   assets/css/dish.css - Module B2 (Charles): Signature Dish pages.
+   Only extra styles; everything else comes from app.css
+   (card, card--peach, pill, btn, input, list ...).
+   ===================================================================== */
+
+/* ---------- Spot summary card on dish/index.php?spot_id= ---------- */
+.dish-spot__cuisine {
+    margin: 0 0 var(--space-2);
+    font-weight: 600;
+    color: var(--color-orange-dark);
+}
+.dish-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+}
+.dish-add { margin-bottom: var(--space-4); }
+
+/* ---------- Search form (all dishes) ---------- */
+.dish-search { margin-bottom: var(--space-2); }
+.dish-search__label { display: block; font-weight: 600; margin-bottom: var(--space-2); }
+.dish-search__row {
+    display: flex;
+    gap: var(--space-2);
+}
+.dish-search__row .input { flex: 1; }
+.dish-search__row .btn { min-height: 52px; }
+
+/* ---------- Dish cards ---------- */
+.dish-card {
+    display: flex;
+    gap: var(--space-4);
+    padding: var(--space-4);
+    border-radius: 22px;
+}
+.dish-card__photo {
+    flex-shrink: 0;
+    width: 84px;
+    height: 84px;
+    border-radius: 18px;
+    object-fit: cover;
+}
+.dish-card__photo--empty {
+    display: grid;
+    place-items: center;
+    background: var(--color-peach);
+    font-size: 2rem;
+}
+.dish-card__body {
+    flex: 1;
+    min-width: 0;   /* lets long names wrap instead of overflowing */
+}
+.dish-card__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-2);
+}
+.dish-card__name { font-size: 1.05rem; font-weight: 600; overflow-wrap: anywhere; }
+.dish-card__price {
+    flex-shrink: 0;
+    font-weight: 700;
+    color: var(--color-orange-dark);
+}
+.dish-card__spot { display: inline-block; font-size: 0.9rem; margin-top: var(--space-1); }
+.dish-card__desc { margin: var(--space-1) 0 0; font-size: 0.95rem; }
+.dish-card__actions {
+    display: flex;
+    gap: var(--space-4);
+    margin-top: var(--space-2);
+}
+.dish-card__actions form { margin: 0; }
+.dish-card__delete { color: var(--color-red); }
+
+.dish-empty__icon { font-size: 2.5rem; margin: 0; }
+
+/* ---------- Create / edit form ---------- */
+.dish-form__preview {
+    width: 120px;
+    height: 120px;
+    border-radius: 18px;
+    object-fit: cover;
+    margin-bottom: var(--space-2);
+}
+.dish-form__remove {
+    display: flex !important;   /* overrides ".field label { display: block }" */
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: 400 !important;
+    margin-bottom: var(--space-2);
+}
+.dish-delete { margin-top: var(--space-5); }

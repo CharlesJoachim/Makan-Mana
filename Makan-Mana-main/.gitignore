@@ -1,0 +1,19 @@
+# ---- Secrets: NEVER commit these ----
+.env
+.env.*
+!.env.example
+config/config.local.php
+
+# ---- User uploaded photos (avatars, food spot / dish photos) ----
+uploads/*
+!uploads/.gitkeep
+# Openly licensed seed photos ARE committed (credits: docs/photo-credits.md)
+!uploads/seed/
+
+# ---- Editor / OS / tool files ----
+.claude/settings.local.json
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
