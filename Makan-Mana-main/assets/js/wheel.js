@@ -180,7 +180,10 @@
         card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
-    spinButton.addEventListener('click', spin);
+    // No Spin button = not the leader (the page shows "Waiting for ..." instead).
+    if (spinButton) {
+        spinButton.addEventListener('click', spin);
+    }
 
     // Redraw once the Inter web font has loaded (labels look nicer).
     draw();

@@ -7,6 +7,7 @@
  * my groups (same idea as lobby.js, plain AJAX polling, no websockets).
  *   - a NEW session appears   -> show a big "Join now" banner at the top
  *   - an existing one changes -> reload the page so the lists are up to date
+ *   - group page: someone joins or leaves the group -> reload (member list)
  * Polling pauses while the tab is hidden, to save battery and data.
  */
 (function () {
@@ -16,6 +17,7 @@
     }
     var url = box.getAttribute('data-url');
     var known = null;   // { session_id: status } from the first answer
+    var members = null; // group member count (group page only)
     var timer = null;
 
     function banner(s) {
@@ -60,6 +62,11 @@
                 data.sessions.forEach(function (s) { now[s.session_id] = s.status; });
                 if (known === null) {          // first answer = what the page already shows
                     known = now;
+                    members = data.member_count;
+                    return;
+                }
+                if (data.member_count !== null && data.member_count !== members) {
+                    window.location.reload();  // someone joined / left the group
                     return;
                 }
                 var changed = false;

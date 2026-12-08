@@ -33,27 +33,33 @@
         });
     }
 
-    // ---------- 2. Confetti (respects prefers-reduced-motion) ----------
+    // ---------- 2. Confetti ----------
+    // Each piece gets a random spot, size and delay so it looks like a burst.
+    // Phones/laptops set to "reduce motion" (or "remove animations") get a
+    // gentle version: the pieces fade in and out where they are, no falling.
     var confetti = document.getElementById('match-confetti');
     if (!confetti) { return; }
 
     var motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    if (motionQuery && motionQuery.matches) {
-        confetti.parentNode.removeChild(confetti);
-        return;
-    }
+    var gentle = !!(motionQuery && motionQuery.matches);
 
-    confetti.classList.add('is-playing');
-    var removeConfetti = function () {
-        if (confetti.parentNode) { confetti.parentNode.removeChild(confetti); }
-    };
-    // Stop at once if the user turns on "reduce motion" while it is playing.
-    if (motionQuery) {
-        if (motionQuery.addEventListener) {
-            motionQuery.addEventListener('change', removeConfetti);
-        } else if (motionQuery.addListener) {
-            motionQuery.addListener(removeConfetti);
+    var pieces = confetti.querySelectorAll('span');
+    for (var i = 0; i < pieces.length; i++) {
+        var piece = pieces[i];
+        piece.style.left = (3 + Math.random() * 90) + '%';
+        piece.style.fontSize = (1.6 + Math.random() * 1.4) + 'rem';
+        piece.style.animationDelay = (Math.random() * 1.2).toFixed(2) + 's';
+        piece.style.animationDuration = (2.4 + Math.random() * 1.4).toFixed(2) + 's';
+        if (gentle) {
+            piece.style.top = (5 + Math.random() * 60) + '%';
         }
     }
-    window.setTimeout(removeConfetti, 4500);
+    if (gentle) {
+        confetti.classList.add('is-gentle');
+    }
+    confetti.classList.add('is-playing');
+
+    window.setTimeout(function () {
+        if (confetti.parentNode) { confetti.parentNode.removeChild(confetti); }
+    }, 5000);
 }());

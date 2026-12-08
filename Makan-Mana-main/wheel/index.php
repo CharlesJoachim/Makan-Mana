@@ -192,6 +192,15 @@ if (!$stmt->fetchColumn()) {
 $canRecord = $session['matched_spot_id'] === null
     && in_array($session['status'], WHEEL_OPEN_STATUSES, true);
 
+// Only the session LEADER (creator or group owner) decides with the wheel,
+// so on a tie everybody doesn't spin their own wheel and get a different
+// answer. Everyone else watches and is sent to the result automatically.
+$isLeader = is_session_leader($session, current_user_id());
+$stmt = db()->prepare('SELECT full_name FROM users WHERE user_id = ?');
+$stmt->execute([$session['created_by']]);
+$leaderName = (string) $stmt->fetchColumn();
+$waitForLeader = $canRecord && !$isLeader;
+
 /* ------------------------------------------------------------------
  * 3. Candidates: most right-swiped spots, else spots fitting the filters
  * ------------------------------------------------------------------ */
@@ -220,6 +229,8 @@ if (is_post()) {
 
     if (!$isCandidate) {
         flash('error', 'That food spot is not on this wheel. Please spin again.');
+    } elseif ($waitForLeader) {
+        flash('error', 'Only the session leader can spin the wheel for the group.');
     } elseif (!$canRecord) {
         flash('info', 'This session already has a result, so the spin was not saved.');
     } else {
@@ -233,6 +244,12 @@ if (is_post()) {
         );
         $stmt->execute([$spotId, $sessionId]);
         if ($stmt->rowCount() === 1) {
+            // Straight to the result page (confetti!) when I am in the session.
+            $stmt = db()->prepare('SELECT 1 FROM session_participants WHERE session_id = ? AND user_id = ?');
+            $stmt->execute([$sessionId, current_user_id()]);
+            if ($stmt->fetchColumn()) {
+                redirect('session/match.php?id=' . $sessionId);
+            }
             flash('success', 'Decided! The wheel picked your makan spot.');
         } else {
             flash('info', 'Someone in your group already decided. Here is the result.');
@@ -288,7 +305,7 @@ $pageTitle = 'Spin the wheel';
 $eyebrow = $session['group_name'];
 $showHeading = false;
 $extraCss = ['assets/css/wheel.css'];
-$extraJs = ['assets/js/wheel.js'];
+$extraJs = ['assets/js/wheel.js', 'assets/js/wheel-wait.js'];
 require __DIR__ . '/../includes/header.php';
 ?>
 
@@ -347,7 +364,18 @@ require __DIR__ . '/../includes/header.php';
     </div>
     <noscript><p class="field-error text-center">Please turn on JavaScript to spin the wheel.</p></noscript>
 
-    <button type="button" class="btn btn--accent btn--block" id="spin-button">Spin!</button>
+    <?php if ($waitForLeader): ?>
+        <!-- Not the leader: wait; wheel-wait.js opens the result once it is saved. -->
+        <section class="card card--peach text-center wait-leader" id="wait-for-leader"
+                 data-status-url="<?= e(url('session/api/match_status.php?id=' . $sessionId)) ?>"
+                 data-result-url="<?= e(url('session/match.php?id=' . $sessionId)) ?>">
+            <p class="wait-leader__dots" aria-hidden="true"><span></span><span></span><span></span></p>
+            <p><strong>Waiting for <?= e($leaderName) ?> to spin&hellip;</strong></p>
+            <p class="muted">The leader spins for the whole group. You'll see the result here automatically.</p>
+        </section>
+    <?php else: ?>
+        <button type="button" class="btn btn--accent btn--block" id="spin-button">Spin!</button>
+    <?php endif; ?>
 
     <!-- Result card: hidden until the wheel stops (filled in by wheel.js) -->
     <section class="card card--peach wheel-result" id="wheel-result" hidden aria-live="polite">

@@ -105,6 +105,12 @@ if ($session['status'] === 'no_match') {
     $topSpot = $stmt->fetch() ?: null;
 }
 
+// On a tie only the leader spins the wheel; everyone else waits for the result.
+$isLeader = is_session_leader($session, $userId);
+$stmt = db()->prepare('SELECT full_name FROM users WHERE user_id = ?');
+$stmt->execute([$session['created_by']]);
+$leaderName = (string) $stmt->fetchColumn();
+
 // Votes per spot ("Nasi Lemak 3 votes, Pizza 1 ...") for the "How you voted" card.
 $votes = vote_breakdown($sessionId);
 
@@ -130,7 +136,7 @@ if ($session['status'] !== 'matched') {
 }
 $eyebrow   = $session['group_name'] . ' · ' . $session['title'];
 $backUrl   = 'session/index.php';
-$extraCss  = ['assets/css/swipe.css'];
+$extraCss  = ['assets/css/swipe.css', 'assets/css/wheel.css'];   // wheel.css: waiting dots on a tie
 require __DIR__ . '/../includes/header.php';
 ?>
 
@@ -227,13 +233,14 @@ require __DIR__ . '/../includes/header.php';
         <p class="muted match-plan__status" id="share-status" role="status" aria-live="polite"></p>
     </section>
 
-    <?php if (!$byWheel): ?>
-        <!-- One short burst of emoji confetti (hidden when the user prefers less motion). -->
-        <div class="match-confetti" id="match-confetti" aria-hidden="true">
-            <span>&#127881;</span><span>&#127836;</span><span>&#10024;</span><span>&#127829;</span>
-            <span>&#127881;</span><span>&#129361;</span><span>&#10024;</span><span>&#127835;</span>
-        </div>
-    <?php endif; ?>
+    <!-- One burst of emoji confetti for every result (a gentle fade instead of
+         falling when the phone asks for less motion). match-share.js plays it. -->
+    <div class="match-confetti" id="match-confetti" aria-hidden="true">
+        <?php foreach (['&#127881;', '&#127836;', '&#10024;', '&#127829;', '&#127881;', '&#129361;', '&#10024;', '&#127835;',
+                        '&#127882;', '&#127843;', '&#10024;', '&#129474;', '&#127881;', '&#127860;', '&#127882;', '&#129385;'] as $piece): ?>
+            <span><?= $piece ?></span>
+        <?php endforeach; ?>
+    </div>
 
 <?php elseif ($session['status'] === 'matched'): ?>
     <!-- The matched spot was deleted later (matched_spot_id became NULL). -->
@@ -254,8 +261,22 @@ require __DIR__ . '/../includes/header.php';
         <?php endif; ?>
     </section>
 
+    <?php if (!$isLeader): ?>
+        <!-- wheel-wait.js opens the result on every phone once the leader's spin is saved -->
+        <section class="card text-center wait-leader" id="wait-for-leader"
+                 data-status-url="<?= e(url('session/api/match_status.php?id=' . $sessionId)) ?>"
+                 data-result-url="<?= e(url('session/match.php?id=' . $sessionId)) ?>">
+            <p class="wait-leader__dots" aria-hidden="true"><span></span><span></span><span></span></p>
+            <p><strong>Waiting for <?= e($leaderName) ?> to spin the wheel&hellip;</strong></p>
+            <p class="muted">The result will open here automatically.</p>
+        </section>
+    <?php endif; ?>
     <div class="stack">
-        <a class="btn btn--accent btn--block" href="<?= e(url('wheel/index.php?session_id=' . $sessionId)) ?>">&#127905; Spin the wheel</a>
+        <?php if ($isLeader): ?>
+            <a class="btn btn--accent btn--block" href="<?= e(url('wheel/index.php?session_id=' . $sessionId)) ?>">&#127905; Spin the wheel for the group</a>
+        <?php else: ?>
+            <a class="btn btn--secondary btn--block" href="<?= e(url('wheel/index.php?session_id=' . $sessionId)) ?>">&#127905; Watch the wheel</a>
+        <?php endif; ?>
         <a class="btn btn--secondary btn--block" href="<?= e(url('session/create.php?group_id=' . $session['group_id'])) ?>">Start a new session</a>
     </div>
 <?php endif; ?>
@@ -302,8 +323,6 @@ require __DIR__ . '/../includes/header.php';
 </ul>
 
 <?php
-if ($spot) {
-    $extraJs = ['assets/js/match-share.js'];
-}
+$extraJs = $spot ? ['assets/js/match-share.js'] : ['assets/js/wheel-wait.js'];
 require __DIR__ . '/../includes/footer.php';
 ?>
