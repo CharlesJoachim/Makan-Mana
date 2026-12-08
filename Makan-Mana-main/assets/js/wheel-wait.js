@@ -3,9 +3,9 @@
  * ----------------------------------------------------------------------------
  * Used on wheel/index.php and session/match.php (tie). The page prints
  *     <section id="wait-for-leader" data-status-url="..." data-result-url="...">
- * Every 2 seconds we ask session/api/match_status.php for the session status.
- * As soon as the leader's spin is saved (status 'matched') every phone opens
- * the result page together.
+ * Every second we ask session/api/match_status.php for the session status.
+ * As soon as the leader's spin is saved (status 'matched') every phone on the
+ * wheel page plays the same spin (wheel.js), then everyone opens the result.
  */
 (function () {
     var box = document.getElementById('wait-for-leader');
@@ -24,9 +24,15 @@
             .then(function (data) {
                 if (data && data.ok && data.status === 'matched') {
                     clearInterval(timer);
-                    window.location.href = resultUrl;
+                    // On the wheel page: show the leader's spin landing on the
+                    // same spot (wheel.js). Anywhere else: open the result.
+                    if (window.mmWheelWatch && data.matched_spot) {
+                        window.mmWheelWatch(data.matched_spot.spot_id, resultUrl);
+                    } else {
+                        window.location.href = resultUrl;
+                    }
                 }
             })
-            .catch(function () { /* try again in 2 s */ });
-    }, 2000);
+            .catch(function () { /* try again in 1 s */ });
+    }, 1000);
 })();

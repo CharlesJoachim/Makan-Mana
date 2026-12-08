@@ -3,8 +3,12 @@
  * ---------------------------------------------------------------
  * 1. Read the food spots from the data-spots attribute (JSON made by PHP).
  * 2. Draw one coloured slice per spot on the <canvas>.
- * 3. "Spin!" picks a random spot, then rotates the wheel so that spot
- *    stops under the pointer at the top (easing = fast start, slow end).
+ * 3. "Spin!" rotates the wheel so the winning spot stops under the pointer
+ *    at the top (easing = fast start, slow end).
+ *    - Group decision (leader): the server picks + saves the spot
+ *      (POST action=group_spin), then everyone's phone shows the same spin:
+ *      the others get the spot from wheel-wait.js -> window.mmWheelWatch().
+ *    - Already decided: a random spin just for fun, nothing is saved.
  * 4. Show the result card with the spot's details and links.
  *
  * Plain JavaScript, no libraries.
@@ -115,16 +119,17 @@
         return 1 - Math.pow(1 - t, 3);
     }
 
-    function spin() {
-        if (spinning) {
-            return;
-        }
+    /**
+     * Turn the wheel so spot number `winner` stops under the pointer,
+     * then call done(). Used by every spin (own spin, group spin, watching).
+     */
+    function spinTo(winner, done) {
         spinning = true;
-        spinButton.disabled = true;
+        if (spinButton) {
+            spinButton.disabled = true;
+        }
         document.getElementById('wheel-result').hidden = true;
 
-        // Pick the winner first, then work out where the wheel must stop.
-        var winner = Math.floor(Math.random() * spots.length);
         // Random point inside the winning slice (not too close to its edges).
         var offset = (0.15 + Math.random() * 0.7) * sliceAngle;
         // Rotation that puts that point under the pointer at the top.
@@ -151,13 +156,88 @@
                 requestAnimationFrame(frame);
             } else {
                 spinning = false;
-                spinButton.disabled = false;
-                spinButton.textContent = 'Spin again';
                 showResult(spots[winner]);
+                done();
             }
         }
         requestAnimationFrame(frame);
     }
+
+    function indexOfSpot(spotId) {
+        for (var i = 0; i < spots.length; i++) {
+            if (spots[i].id === spotId) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** After a group spin: show the result for a moment, then the result page. */
+    function goToResult(resultUrl) {
+        var note = document.getElementById('wheel-going');
+        if (note) {
+            note.hidden = false;
+        }
+        setTimeout(function () { window.location.href = resultUrl; }, 2500);
+    }
+
+    // The leader's group spin: the SERVER picks and saves the spot, so every
+    // phone can show the same spin (they get the spot from match_status).
+    var groupSpinUrl = wheel.getAttribute('data-group-spin-url');
+
+    function spin() {
+        if (spinning) {
+            return;
+        }
+        if (!groupSpinUrl) {
+            // Just for fun (session already decided): pick here, save nothing.
+            spinTo(Math.floor(Math.random() * spots.length), function () {
+                spinButton.disabled = false;
+                spinButton.textContent = 'Spin again';
+            });
+            return;
+        }
+        spinButton.disabled = true;
+        var body = new FormData();
+        body.append('csrf_token', wheel.getAttribute('data-csrf'));
+        body.append('session_id', wheel.getAttribute('data-session-id'));
+        body.append('action', 'group_spin');
+        fetch(groupSpinUrl, { method: 'POST', body: body, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (!data.ok) {
+                    throw new Error(data.error || 'failed');
+                }
+                var winner = indexOfSpot(data.spot_id);
+                if (winner < 0) {
+                    window.location.href = data.result_url;
+                    return;
+                }
+                spinButton.hidden = true;
+                spinTo(winner, function () { goToResult(data.result_url); });
+            })
+            .catch(function () {
+                spinButton.disabled = false;
+                alert('Could not spin. Check your connection and try again.');
+            });
+    }
+
+    /**
+     * Watching (not the leader): wheel-wait.js calls this when the leader's
+     * spin is saved, so this phone shows the same spin landing on the same spot.
+     */
+    window.mmWheelWatch = function (spotId, resultUrl) {
+        var winner = indexOfSpot(spotId);
+        if (winner < 0 || spinning) {
+            window.location.href = resultUrl;
+            return;
+        }
+        var waiting = document.getElementById('wait-for-leader');
+        if (waiting) {
+            waiting.querySelector('strong').textContent = 'Spinning!';
+        }
+        spinTo(winner, function () { goToResult(resultUrl); });
+    };
 
     /* Fill in and show the result card. textContent = safe, no HTML injection. */
     function showResult(spot) {
@@ -169,11 +249,6 @@
         }
         document.getElementById('result-meta').textContent = meta;
         document.getElementById('result-view').href = viewUrl + spot.id;
-
-        var hiddenSpot = document.getElementById('result-spot-id');
-        if (hiddenSpot) {
-            hiddenSpot.value = spot.id; // for the "Let's go here!" form
-        }
 
         var card = document.getElementById('wheel-result');
         card.hidden = false;

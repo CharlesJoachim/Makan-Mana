@@ -213,6 +213,36 @@ if (!$fromSwipes) {
 /* ------------------------------------------------------------------
  * 4. POST "Let's go here!" -> save the wheel result
  * ------------------------------------------------------------------ */
+if (is_post() && post('action') === 'group_spin') {
+    // The leader's spin (AJAX from wheel.js). The SERVER picks the spot and
+    // saves it at once, so every phone can play the same spin: the others
+    // read the spot from session/api/match_status.php (wheel-wait.js).
+    verify_csrf();
+    if (!$isLeader) {
+        json_response(['ok' => false, 'error' => 'Only the session leader can spin for the group.'], 403);
+    }
+    $resultUrl = url('session/match.php?id=' . $sessionId);
+    if ($canRecord && $candidates) {
+        $picked = $candidates[random_int(0, count($candidates) - 1)];
+        // Same guard as below: never overwrite a result that is already saved.
+        $stmt = db()->prepare(
+            "UPDATE swipe_sessions
+             SET matched_spot_id = ?, matched_at = now(), status = 'matched'
+             WHERE session_id = ? AND matched_spot_id IS NULL
+               AND status IN ('lobby', 'swiping', 'no_match')"
+        );
+        $stmt->execute([(int) $picked['spot_id'], $sessionId]);
+    }
+    // Answer with whatever is saved now (mine, or an earlier result).
+    $stmt = db()->prepare('SELECT matched_spot_id FROM swipe_sessions WHERE session_id = ?');
+    $stmt->execute([$sessionId]);
+    $savedSpot = $stmt->fetchColumn();
+    if (!$savedSpot) {
+        json_response(['ok' => false, 'error' => 'Nothing to spin.'], 422);
+    }
+    json_response(['ok' => true, 'spot_id' => (int) $savedSpot, 'result_url' => $resultUrl]);
+}
+
 if (is_post()) {
     verify_csrf();
     $spotId = filter_var(post('spot_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -357,7 +387,12 @@ require __DIR__ . '/../includes/header.php';
          id="wheel"
          data-spots="<?= e(json_encode($wheelData)) ?>"
          data-participants="<?= $participantCount ?>"
-         data-view-url="<?= e(url('foodspot/view.php?id=')) ?>">
+         data-view-url="<?= e(url('foodspot/view.php?id=')) ?>"
+         <?php if ($canRecord && $isLeader): ?>
+         data-group-spin-url="<?= e(url('wheel/index.php')) ?>"
+         data-session-id="<?= (int) $sessionId ?>"
+         data-csrf="<?= e(csrf_token()) ?>"
+         <?php endif; ?>>
         <div class="wheel__pointer" aria-hidden="true"></div>
         <canvas class="wheel__canvas" id="wheel-canvas" width="320" height="320"
                 role="img" aria-label="Wheel with <?= count($candidates) ?> food spots"></canvas>
@@ -371,10 +406,13 @@ require __DIR__ . '/../includes/header.php';
                  data-result-url="<?= e(url('session/match.php?id=' . $sessionId)) ?>">
             <p class="wait-leader__dots" aria-hidden="true"><span></span><span></span><span></span></p>
             <p><strong>Waiting for <?= e($leaderName) ?> to spin&hellip;</strong></p>
-            <p class="muted">The leader spins for the whole group. You'll see the result here automatically.</p>
+            <p class="muted">The leader spins for the whole group. Keep this page open to watch the wheel spin.</p>
         </section>
     <?php else: ?>
-        <button type="button" class="btn btn--accent btn--block" id="spin-button">Spin!</button>
+        <button type="button" class="btn btn--accent btn--block" id="spin-button"><?= $canRecord ? 'Spin for the group!' : 'Spin!' ?></button>
+        <?php if ($canRecord): ?>
+            <p class="muted text-center">Everyone in the session watches this spin on their phone. The result is final.</p>
+        <?php endif; ?>
     <?php endif; ?>
 
     <!-- Result card: hidden until the wheel stops (filled in by wheel.js) -->
@@ -384,18 +422,8 @@ require __DIR__ . '/../includes/header.php';
         <p class="muted" id="result-meta"></p>
         <div class="wheel-result__actions">
             <a class="btn btn--secondary" id="result-view" href="#">View spot</a>
-            <?php if ($canRecord): ?>
-                <form method="post" action="<?= e(url('wheel/index.php')) ?>">
-                    <?= csrf_field() ?>
-                    <input type="hidden" name="session_id" value="<?= $sessionId ?>">
-                    <input type="hidden" name="spot_id" id="result-spot-id" value="">
-                    <button type="submit" class="btn btn--accent btn--block">Let's go here!</button>
-                </form>
-            <?php endif; ?>
         </div>
-        <?php if ($canRecord): ?>
-            <p class="muted wheel-result__hint">"Let's go here!" saves it for the whole group so you can write a review after eating.</p>
-        <?php endif; ?>
+        <p class="muted wheel-result__hint" id="wheel-going" hidden>Saved for the whole group &ndash; opening the result&hellip;</p>
     </section>
 <?php endif; ?>
 
