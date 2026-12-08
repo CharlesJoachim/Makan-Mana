@@ -44,6 +44,7 @@ $spot = null;       // the matched spot (status matched)
 $dishes = [];       // its signature dishes
 $myReviewId = null; // my review of this session, if I already wrote one
 $byWheel = false;   // true = the spot was chosen by Spin the Wheel, not by swipes
+$decidedBy = '';    // 'swipes' (everyone said yes), 'votes' (most votes) or 'wheel'
 $topSpot = null;    // most liked spot (status no_match)
 
 if ($session['status'] === 'matched' && $session['matched_spot_id'] !== null) {
@@ -57,9 +58,9 @@ if ($session['status'] === 'matched' && $session['matched_spot_id'] !== null) {
     $stmt->execute([$session['matched_spot_id']]);
     $spot = $stmt->fetch() ?: null;
 
-    // A real match needs EVERY participant's right swipe. If not, the spot
-    // was picked by Spin the Wheel (which also sets status 'matched').
-    $byWheel = !everyone_swiped_right($sessionId, (int) $session['matched_spot_id']);
+    // Everyone said yes, most votes, or picked by Spin the Wheel (after a tie).
+    $decidedBy = decided_by($sessionId, (int) $session['matched_spot_id']);
+    $byWheel = $decidedBy === 'wheel';
 
     $stmt = db()->prepare(
         'SELECT dish_name, price FROM signature_dishes WHERE spot_id = ? ORDER BY dish_id LIMIT 3'
@@ -118,6 +119,8 @@ if ($session['status'] !== 'matched') {
     $pageTitle = 'No match this time';
 } elseif ($byWheel) {
     $pageTitle = 'The wheel has spoken';
+} elseif ($decidedBy === 'votes') {
+    $pageTitle = 'Most votes wins!';
 } else {
     $pageTitle = "It's a Match!";
 }
@@ -133,11 +136,13 @@ require __DIR__ . '/../includes/header.php';
         <?php if ($spot['photo_path']): ?>
             <img class="result-card__photo" src="<?= e(url($spot['photo_path'])) ?>" alt="<?= e($spot['name']) ?>">
         <?php else: ?>
-            <div class="result-card__photo result-card__photo--empty" aria-hidden="true"><?= e(mb_substr($spot['name'], 0, 1)) ?></div>
+            <div class="result-card__photo result-card__photo--empty" aria-hidden="true"><?= spot_emoji($spot['name'], $spot['cuisine'] ?? '') ?></div>
         <?php endif; ?>
 
         <?php if ($byWheel): ?>
             <p class="muted result-card__lead">The wheel picked &#127905;</p>
+        <?php elseif ($decidedBy === 'votes'): ?>
+            <p class="muted result-card__lead">Your group's top pick &#128499;&#65039;</p>
         <?php else: ?>
             <p class="muted result-card__lead">Everyone swiped right on</p>
         <?php endif; ?>

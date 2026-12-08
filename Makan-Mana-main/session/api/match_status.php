@@ -11,7 +11,8 @@
  * Reply (JSON):
  *   { ok, status, done_count, participant_count, result_url,
  *     matched_spot: { spot_id, name, cuisine, photo_url, decided_by } | null }
- *   decided_by = 'swipes' (everyone swiped right) or 'wheel' (Spin the Wheel)
+ *   decided_by = 'swipes' (everyone swiped right), 'votes' (most right swipes)
+ *                or 'wheel' (Spin the Wheel, e.g. after a tie)
  */
 define('DECK_LIBRARY_ONLY', true);
 require __DIR__ . '/deck.php';   // bootstrap + find_member_session()
@@ -53,7 +54,7 @@ if ($session['status'] === 'matched' && $session['matched_spot_id'] !== null) {
             'cuisine'   => $spot['cuisine'],
             'photo_url' => $spot['photo_path'] ? url($spot['photo_path']) : null,
             // 'swipes' = everyone swiped right, 'wheel' = picked by Spin the Wheel
-            'decided_by' => everyone_swiped_right($sessionId, (int) $spot['spot_id']) ? 'swipes' : 'wheel',
+            'decided_by' => decided_by($sessionId, (int) $spot['spot_id']),
         ];
     }
 }

@@ -41,6 +41,13 @@ function find_member_session(int $sessionId, int $userId): ?array
 }
 
 /**
+ * Cards per session. Everyone swipes the SAME DECK_SIZE spots (picked from
+ * the spots that fit the session), then the spot with the most right swipes
+ * wins. A tie (or no likes at all) goes to Spin the Wheel.
+ */
+const DECK_SIZE = 10;
+
+/**
  * Dietary needs that only WARN instead of hiding food spots.
  *
  * Strict needs (halal, no pork) still hide every spot that cannot cater
@@ -159,19 +166,25 @@ function deck_spots(array $session, int $userId): array
               )";
     $params[] = (int) $session['session_id'];
 
-    // ---- c) Not swiped by me yet ----
-    $sql .= ' AND NOT EXISTS (
-                SELECT 1 FROM swipes w
-                WHERE w.session_id = ? AND w.user_id = ? AND w.spot_id = f.spot_id
-              )';
-    $params[] = (int) $session['session_id'];
-    $params[] = $userId;
-
-    $sql .= ' ORDER BY r.avg_rating DESC NULLS LAST, review_count DESC, f.name, f.spot_id';
+    // ---- c) The session's fixed deck: DECK_SIZE spots in a shuffled order ----
+    // md5(session id + spot id) is a "random" order that is the SAME every time
+    // for this session, so every member gets the same cards in the same order,
+    // and a new session gets a different mix.
+    $sql .= " ORDER BY md5(? || '-' || f.spot_id), f.spot_id LIMIT " . DECK_SIZE;
+    $params[] = (string) $session['session_id'];
 
     $stmt = db()->prepare($sql);
     $stmt->execute($params);
-    return $stmt->fetchAll();
+    $deck = $stmt->fetchAll();
+
+    // ---- d) Leave out the cards I have already swiped ----
+    $stmt = db()->prepare('SELECT spot_id FROM swipes WHERE session_id = ? AND user_id = ?');
+    $stmt->execute([(int) $session['session_id'], $userId]);
+    $swiped = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+
+    return array_values(array_filter($deck, function ($spot) use ($swiped) {
+        return !in_array((int) $spot['spot_id'], $swiped, true);
+    }));
 }
 
 /** Text for the halal badge on a card. */
@@ -213,8 +226,11 @@ function card_json(array $spot): array
 /**
  * Called when a user has no cards left:
  *   1. mark them 'done' in session_participants,
- *   2. if EVERY participant is done and nobody matched -> session = 'no_match'.
- * Both UPDATEs have WHERE conditions so running them twice changes nothing.
+ *   2. if EVERY participant is done, count the votes (right swipes):
+ *        one spot has the most votes -> session = 'matched' with that spot
+ *        a tie, or no likes at all   -> session = 'no_match' (Spin the Wheel
+ *                                       then picks between the tied spots)
+ * The UPDATEs have WHERE conditions so running them twice changes nothing.
  */
 function mark_done_if_finished(int $sessionId, int $userId): void
 {
@@ -224,13 +240,56 @@ function mark_done_if_finished(int $sessionId, int $userId): void
     );
     $stmt->execute([$sessionId, $userId]);
 
+    // Is anybody still swiping?
+    $stmt = db()->prepare("SELECT COUNT(*) FROM session_participants WHERE session_id = ? AND status <> 'done'");
+    $stmt->execute([$sessionId]);
+    if ((int) $stmt->fetchColumn() > 0) {
+        return;
+    }
+
+    // Everyone is done: the two spots with the most votes tell us if there is a winner.
     $stmt = db()->prepare(
-        "UPDATE swipe_sessions SET status = 'no_match'
-         WHERE session_id = ? AND status = 'swiping'
-           AND NOT EXISTS (SELECT 1 FROM session_participants
-                           WHERE session_id = ? AND status <> 'done')"
+        "SELECT spot_id, COUNT(*) AS votes FROM swipes
+         WHERE session_id = ? AND direction = 'right'
+         GROUP BY spot_id ORDER BY votes DESC, spot_id LIMIT 2"
     );
-    $stmt->execute([$sessionId, $sessionId]);
+    $stmt->execute([$sessionId]);
+    $top = $stmt->fetchAll();
+    $hasWinner = $top && (count($top) === 1 || (int) $top[0]['votes'] > (int) $top[1]['votes']);
+
+    if ($hasWinner) {
+        $stmt = db()->prepare(
+            "UPDATE swipe_sessions SET status = 'matched', matched_spot_id = ?, matched_at = now()
+             WHERE session_id = ? AND status = 'swiping'"
+        );
+        $stmt->execute([(int) $top[0]['spot_id'], $sessionId]);
+    } else {
+        $stmt = db()->prepare("UPDATE swipe_sessions SET status = 'no_match' WHERE session_id = ? AND status = 'swiping'");
+        $stmt->execute([$sessionId]);
+    }
+}
+
+/**
+ * How was the session's spot chosen?
+ *   'swipes' -> every participant swiped right on it ("It's a Match!")
+ *   'votes'  -> it had the most right swipes, but not from everyone
+ *   'wheel'  -> Spin the Wheel picked it (e.g. after a tie)
+ */
+function decided_by(int $sessionId, int $spotId): string
+{
+    if (everyone_swiped_right($sessionId, $spotId)) {
+        return 'swipes';
+    }
+    $stmt = db()->prepare(
+        "SELECT spot_id, COUNT(*) AS votes FROM swipes
+         WHERE session_id = ? AND direction = 'right'
+         GROUP BY spot_id ORDER BY votes DESC, spot_id LIMIT 2"
+    );
+    $stmt->execute([$sessionId]);
+    $top = $stmt->fetchAll();
+    $uniqueTop = $top && (int) $top[0]['spot_id'] === $spotId
+        && (count($top) === 1 || (int) $top[0]['votes'] > (int) $top[1]['votes']);
+    return $uniqueTop ? 'votes' : 'wheel';
 }
 
 /**

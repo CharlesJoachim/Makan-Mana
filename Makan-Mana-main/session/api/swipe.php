@@ -2,7 +2,7 @@
 /*
  * session/api/swipe.php  (Module C - Siaw)
  * ----------------------------------------
- * POST (AJAX from assets/js/swipe.js) - save ONE swipe and run the match engine.
+ * POST (AJAX from assets/js/swipe.js) - save ONE swipe (a vote).
  *
  * POST fields:
  *   csrf_token  - from the page (checked by verify_csrf())
@@ -10,9 +10,10 @@
  *   spot_id     - the food spot card that was swiped
  *   direction   - 'left' (no) or 'right' (yes, I'd eat here)
  *
- * Match engine: after a RIGHT swipe we count the right swipes on that spot.
- * If it equals the number of participants, EVERYONE said yes -> it's a match:
- *     swipe_sessions.status = 'matched', matched_spot_id, matched_at
+ * Voting: everyone swipes the same deck (DECK_SIZE cards). When the LAST
+ * person finishes, mark_done_if_finished() (deck.php) counts the right swipes:
+ *     most votes -> swipe_sessions.status = 'matched', matched_spot_id, matched_at
+ *     a tie      -> status 'no_match', and Spin the Wheel picks between them
  *
  * Reply (JSON): { ok, matched, status, remaining, result_url }
  */
@@ -80,28 +81,13 @@ $stmt = db()->prepare(
 );
 $stmt->execute([$sessionId, $userId, $spotId, $direction]);
 
-// ---------- 5. Match engine ----------
-$matched = false;
-if ($direction === 'right') {
-    // One UPDATE does the check and the change together, so two phones
-    // finishing at the same moment cannot both "win".
-    $stmt = db()->prepare(
-        "UPDATE swipe_sessions
-         SET status = 'matched', matched_spot_id = ?, matched_at = now()
-         WHERE session_id = ?
-           AND status = 'swiping'
-           AND (SELECT COUNT(*) FROM swipes
-                WHERE session_id = ? AND spot_id = ? AND direction = 'right')
-             = (SELECT COUNT(*) FROM session_participants WHERE session_id = ?)"
-    );
-    $stmt->execute([$spotId, $sessionId, $sessionId, $spotId, $sessionId]);
-    $matched = $stmt->rowCount() === 1;   // 1 row changed = we just made the match
-}
-
-// ---------- 6. Was that my last card? ----------
+// ---------- 5. Was that my last card? ----------
+// No instant match: everyone swipes the whole deck first. When the LAST
+// person finishes, mark_done_if_finished() counts the votes and sets the
+// result ('matched' = most votes, 'no_match' = tie -> Spin the Wheel).
 $remaining = count($deckIds) - 1;
-if (!$matched && $remaining <= 0) {
-    mark_done_if_finished($sessionId, $userId);   // may set status 'no_match'
+if ($remaining <= 0) {
+    mark_done_if_finished($sessionId, $userId);
 }
 
 // Read the status again (another phone may have matched in the meantime).

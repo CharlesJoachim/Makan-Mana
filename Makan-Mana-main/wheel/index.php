@@ -62,7 +62,8 @@ function wheel_dietary_sql(): string
 }
 
 /**
- * The spots with the most right swipes in this session (most votes first).
+ * The spots TIED for the most right swipes in this session (the wheel breaks
+ * the tie between them).
  * Spots that break a participant's dietary needs are left out (e.g. someone
  * changed their needs after swiping). Ties are sorted by spot_id so the list
  * is always the same (needed when we check a POSTed spot later).
@@ -78,10 +79,13 @@ function wheel_top_swiped(int $sessionId): array
          WHERE s.session_id = ? AND s.direction = 'right' AND f.is_active
            AND " . wheel_dietary_sql() . "
          GROUP BY f.spot_id, f.name, f.price_range, f.halal_status, c.name
+         HAVING COUNT(*) = (SELECT MAX(v) FROM (SELECT COUNT(*) AS v FROM swipes
+                                                WHERE session_id = ? AND direction = 'right'
+                                                GROUP BY spot_id) top_votes)
          ORDER BY votes DESC, f.spot_id
          LIMIT " . WHEEL_MAX_SPOTS
     );
-    $stmt->execute([$sessionId, $sessionId]);
+    $stmt->execute([$sessionId, $sessionId, $sessionId]);
     return $stmt->fetchAll();
 }
 
