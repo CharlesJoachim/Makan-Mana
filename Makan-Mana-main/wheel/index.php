@@ -39,8 +39,8 @@ const WHEEL_OPEN_STATUSES = ['lobby', 'swiping', 'no_match']; // a result can st
  *   "There is NO participant with a need this spot cannot cater for."
  *     Halal need   -> spot must be halal_certified or muslim_friendly
  *     No pork need -> halal / muslim-friendly spots are fine, or a 'no_pork' tag
- *     Vegetarian / vegan -> the spot must have that tag in food_spot_dietary
- *     Soft needs (allergies, no beef) never remove a spot - see SOFT_DIETARY_CODES
+ *     (no other strict needs at the moment)
+ *     Soft needs (vegetarian, vegan, allergies, no beef) never remove a spot - see SOFT_DIETARY_CODES
  *     in session/api/deck.php - so liked spots with a warning can still win.
  * It has ONE ? placeholder: the session id.
  */
