@@ -8,11 +8,43 @@
  * and send everybody to the lobby (session/lobby.php?id=).
  *
  * Only members of the group may start a session for it.
+ *
+ * ONE ACTIVE SESSION PER GROUP: if the group already has a session in the
+ * lobby or swiping, nobody can start a second one - they are sent to the
+ * running session instead. Without this, two friends who both press
+ * "Start session" each create their OWN session, each becomes its leader,
+ * and they never see each other's "I'm ready".
  */
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_login();
 
 $me = current_user_id();
+
+/**
+ * The group's running session (status lobby or swiping), or null if none.
+ * Returns ['session_id' => .., 'title' => .., 'status' => ..].
+ */
+function active_group_session(PDO $pdo, int $groupId): ?array
+{
+    $stmt = $pdo->prepare(
+        "SELECT session_id, title, status
+         FROM swipe_sessions
+         WHERE group_id = ? AND status IN ('lobby', 'swiping')
+         ORDER BY created_at DESC
+         LIMIT 1"
+    );
+    $stmt->execute([$groupId]);
+    $row = $stmt->fetch();
+    return $row ?: null;
+}
+
+/** Send the user to the group's running session with a short explanation. */
+function go_to_active_session(array $active): void
+{
+    flash('info', 'Your group already has a session going ("' . $active['title'] . '"), so we took you there.');
+    redirect(($active['status'] === 'swiping' ? 'session/swipe.php?id=' : 'session/lobby.php?id=')
+        . (int) $active['session_id']);
+}
 
 // ---- Lists for the form ----
 // Groups I am a member of (the group drop-down).
@@ -44,6 +76,16 @@ $form = [
     'open_now'   => false,
 ];
 
+// Opened with ?group_id= (e.g. the Home page "Start session" button):
+// if that group is already in a session, join it instead of showing the form.
+$getGroupId = filter_var($form['group_id'], FILTER_VALIDATE_INT);
+if (!is_post() && $getGroupId !== false && in_array($getGroupId, $myGroupIds, true)) {
+    $active = active_group_session(db(), $getGroupId);
+    if ($active) {
+        go_to_active_session($active);
+    }
+}
+
 $errors = [];
 if (is_post()) {
     verify_csrf();
@@ -74,6 +116,17 @@ if (is_post()) {
         // A transaction: either BOTH inserts are saved, or neither is.
         $pdo->beginTransaction();
         try {
+            // Lock the group row so two friends pressing "Start" at the same
+            // moment are handled one after the other, then re-check for a
+            // running session (the second one joins the first one's session).
+            $pdo->prepare('SELECT group_id FROM friend_groups WHERE group_id = ? FOR UPDATE')
+                ->execute([(int) $form['group_id']]);
+            $active = active_group_session($pdo, (int) $form['group_id']);
+            if ($active) {
+                $pdo->rollBack();
+                go_to_active_session($active);
+            }
+
             $stmt = $pdo->prepare(
                 'INSERT INTO swipe_sessions
                     (group_id, created_by, title, status, filter_max_price, filter_cuisine_id, filter_halal_only, filter_open_now)
