@@ -41,10 +41,30 @@ function find_member_session(int $sessionId, int $userId): ?array
 }
 
 /**
+ * Dietary needs that only WARN instead of hiding food spots.
+ *
+ * Strict needs (halal, no pork, vegetarian, vegan) still hide every spot
+ * that cannot cater for them. For the needs listed here, few food spots are
+ * tagged yet, so hiding untagged spots would leave the whole group with an
+ * EMPTY deck. "Not tagged" means "not confirmed", not "unsafe", so these
+ * spots stay in the deck with a warning badge such as "Check: Nut allergy".
+ * Any new dietary option added later is strict unless it is added here.
+ */
+const SOFT_DIETARY_CODES = ['no_beef', 'nut_allergy', 'seafood_allergy'];
+
+/** "'no_beef', 'nut_allergy', ..." for use inside an SQL IN (...) list. */
+function soft_dietary_sql_list(): string
+{
+    return "'" . implode("', '", SOFT_DIETARY_CODES) . "'";
+}
+
+/**
  * The swipe deck: every active food spot that
  *   a) passes the session filters (max price, cuisine, halal only, open now),
- *   b) suits the dietary needs of EVERY participant (user_dietary), and
+ *   b) suits the strict dietary needs of EVERY participant (user_dietary), and
  *   c) $userId has not swiped yet in this session.
+ * Each row also lists, in 'unconfirmed_needs', the soft dietary needs of the
+ * group that the spot is not tagged for (shown as warnings on the card).
  *
  * Order: best rated first, then most reviewed, then by name. Every member
  * gets the SAME order, so the group reaches a match faster.
@@ -53,14 +73,28 @@ function find_member_session(int $sessionId, int $userId): ?array
  */
 function deck_spots(array $session, int $userId): array
 {
-    $params = [];
+    $soft = soft_dietary_sql_list();
+
+    // The first ? is the session id used by the 'unconfirmed_needs' column.
+    $params = [(int) $session['session_id']];
 
     // f = food spot, c = its cuisine, r = average rating (view), dish = one signature dish.
     // LEFT JOIN LATERAL = "for each spot, pick its first signature dish (if any)".
-    $sql = 'SELECT f.spot_id, f.name, f.price_range, f.halal_status, f.photo_path, f.description,
+    // unconfirmed_needs = the group's soft needs this spot is NOT tagged for,
+    //                     e.g. "Nut allergy|No beef" (NULL when there are none).
+    $sql = "SELECT f.spot_id, f.name, f.price_range, f.halal_status, f.photo_path, f.description,
                    c.name AS cuisine,
                    r.avg_rating, COALESCE(r.review_count, 0) AS review_count,
-                   dish.dish_name, dish.price AS dish_price, dish.photo_path AS dish_photo
+                   dish.dish_name, dish.price AS dish_price, dish.photo_path AS dish_photo,
+                   (SELECT string_agg(DISTINCT o.label, '|')
+                    FROM session_participants p
+                    JOIN user_dietary ud   ON ud.user_id = p.user_id
+                    JOIN dietary_options o ON o.dietary_id = ud.dietary_id
+                    WHERE p.session_id = ?
+                      AND o.code IN ($soft)
+                      AND NOT EXISTS (SELECT 1 FROM food_spot_dietary fd
+                                      WHERE fd.spot_id = f.spot_id AND fd.dietary_id = ud.dietary_id)
+                   ) AS unconfirmed_needs
             FROM food_spots f
             JOIN cuisines c ON c.cuisine_id = f.cuisine_id
             LEFT JOIN food_spot_ratings r ON r.spot_id = f.spot_id
@@ -71,7 +105,7 @@ function deck_spots(array $session, int $userId): array
                 ORDER BY d.dish_id
                 LIMIT 1
             ) dish ON TRUE
-            WHERE f.is_active = TRUE';
+            WHERE f.is_active = TRUE";
 
     // ---- a) Session filters (NULL / FALSE = no filter) ----
     if ($session['filter_max_price'] !== null) {
@@ -102,17 +136,19 @@ function deck_spots(array $session, int $userId): array
                   )";
     }
 
-    // ---- b) Dietary needs of every participant ----
-    // "There is NO participant with a need this spot cannot cater for."
+    // ---- b) Strict dietary needs of every participant ----
+    // "There is NO participant with a strict need this spot cannot cater for."
     //   Halal need   -> spot must be halal_certified or muslim_friendly
     //   No pork need -> halal / muslim-friendly spots are fine, or a 'no_pork' tag
-    //   Other needs  -> the spot must have that tag in food_spot_dietary
+    //   Vegetarian / vegan -> the spot must have that tag in food_spot_dietary
+    //   Soft needs (SOFT_DIETARY_CODES) are skipped here: they only add a warning.
     $sql .= " AND NOT EXISTS (
                 SELECT 1
                 FROM session_participants p
                 JOIN user_dietary ud    ON ud.user_id = p.user_id
                 JOIN dietary_options o  ON o.dietary_id = ud.dietary_id
                 WHERE p.session_id = ?
+                  AND o.code NOT IN ($soft)
                   AND NOT (
                         (o.code IN ('halal', 'no_pork') AND f.halal_status IN ('halal_certified', 'muslim_friendly'))
                      OR EXISTS (SELECT 1 FROM food_spot_dietary fd
@@ -162,6 +198,8 @@ function card_json(array $spot): array
         'photo_url'    => $spot['photo_path'] ? url($spot['photo_path']) : null,
         'avg_rating'   => $spot['avg_rating'] !== null ? (float) $spot['avg_rating'] : null,
         'review_count' => (int) $spot['review_count'],
+        // Soft dietary needs of the group this spot is not tagged for -> warning badges.
+        'unconfirmed_needs' => $spot['unconfirmed_needs'] === null ? [] : explode('|', $spot['unconfirmed_needs']),
         'dish'         => $spot['dish_name'] === null ? null : [
             'name'      => $spot['dish_name'],
             'price'     => 'RM' . number_format((float) $spot['dish_price'], 2),

@@ -116,6 +116,12 @@
         badges.appendChild(make('span', 'badge badge--' + card.halal_status, card.halal_label));
         badges.appendChild(make('span', 'badge', card.cuisine));
         badges.appendChild(make('span', 'badge', card.price));
+        // Group needs this spot is not tagged for (allergies, no beef): warn, don't hide.
+        (card.unconfirmed_needs || []).forEach(function (need) {
+            var warn = make('span', 'badge badge--check', '⚠ Check: ' + need);
+            warn.title = 'Not confirmed by the food spot. Ask before ordering.';
+            badges.appendChild(warn);
+        });
         body.appendChild(badges);
 
         // Average rating from the reviews (Module C2 -> view food_spot_ratings).
