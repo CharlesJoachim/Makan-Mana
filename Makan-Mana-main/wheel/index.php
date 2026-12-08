@@ -22,6 +22,10 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_login();
 
+// Shared swipe-engine functions (soft_dietary_sql_list() for the dietary rule).
+define('DECK_LIBRARY_ONLY', true);
+require_once __DIR__ . '/../session/api/deck.php';
+
 const WHEEL_MAX_SPOTS = 8;                                  // more than 8 slices gets hard to read
 const WHEEL_OPEN_STATUSES = ['lobby', 'swiping', 'no_match']; // a result can still be saved
 
@@ -35,7 +39,9 @@ const WHEEL_OPEN_STATUSES = ['lobby', 'swiping', 'no_match']; // a result can st
  *   "There is NO participant with a need this spot cannot cater for."
  *     Halal need   -> spot must be halal_certified or muslim_friendly
  *     No pork need -> halal / muslim-friendly spots are fine, or a 'no_pork' tag
- *     Other needs  -> the spot must have that tag in food_spot_dietary
+ *     Vegetarian / vegan -> the spot must have that tag in food_spot_dietary
+ *     Soft needs (allergies, no beef) never remove a spot - see SOFT_DIETARY_CODES
+ *     in session/api/deck.php - so liked spots with a warning can still win.
  * It has ONE ? placeholder: the session id.
  */
 function wheel_dietary_sql(): string
@@ -46,6 +52,7 @@ function wheel_dietary_sql(): string
                 JOIN user_dietary ud   ON ud.user_id = p.user_id
                 JOIN dietary_options o ON o.dietary_id = ud.dietary_id
                 WHERE p.session_id = ?
+                  AND o.code NOT IN (" . soft_dietary_sql_list() . ")
                   AND NOT (
                         (o.code IN ('halal', 'no_pork') AND f.halal_status IN ('halal_certified', 'muslim_friendly'))
                      OR EXISTS (SELECT 1 FROM food_spot_dietary fd

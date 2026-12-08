@@ -118,6 +118,7 @@
 .badge--muslim_friendly { background: var(--color-peach);    color: var(--color-orange-dark); }
 .badge--non_halal       { background: #fdecec;              color: var(--color-red); }
 .badge--unknown         { background: #f2f2f2;              color: var(--color-muted); }   /* Halal: unverified */
+.badge--check           { background: #fff4d6;              color: #8a5a00; }              /* ⚠ Check: Nut allergy */
 
 /* Featured signature dish */
 .spot-card__dish {
